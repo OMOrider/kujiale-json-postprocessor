@@ -1,8 +1,8 @@
 using System.Drawing;
 using System.Windows.Forms;
-using DoorPostProcess.Core;
+using KujialeJsonPostProcessor.Core;
 
-namespace DoorPostProcess.App;
+namespace KujialeJsonPostProcessor.App;
 
 public sealed class ErrorDialog : Form
 {

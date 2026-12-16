@@ -2,13 +2,13 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace DoorPostProcess.Core;
+namespace KujialeJsonPostProcessor.Core;
 
 /// <summary>
 /// 门板 KMFX 后处理核心：严格分析、只改目标 modelName 的原文区间、临时文件回读复核后原子提交。
 /// 不依赖界面，方便自动化验收。
 /// </summary>
-public static class DoorPostProcessor
+public static class JsonPostProcessor
 {
     public const string OutputPrefix = "后处理-";
 
@@ -479,7 +479,7 @@ public static class DoorPostProcessor
         string? directory = Path.GetDirectoryName(outputPath);
         if (string.IsNullOrEmpty(directory))
             throw new ProcessingException("写入临时文件", "无法确定输出目录。", filePath: outputPath);
-        string tempPath = Path.Combine(directory, ".门板KMFX后处理-" + Guid.NewGuid().ToString("N") + ".tmp");
+        string tempPath = Path.Combine(directory, ".酷家乐JSON后处理-" + Guid.NewGuid().ToString("N") + ".tmp");
         bool committed = false;
         bool overwrote = false;
         try

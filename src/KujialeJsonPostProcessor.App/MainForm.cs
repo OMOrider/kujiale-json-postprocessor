@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
-using DoorPostProcess.Core;
+using KujialeJsonPostProcessor.Core;
 
-namespace DoorPostProcess.App;
+namespace KujialeJsonPostProcessor.App;
 
 public sealed class MainForm : Form
 {
@@ -25,7 +25,7 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "门板 KMFX 后处理工具";
+        Text = "酷家乐JSON后处理";
         Icon = SystemIcons.Application;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -59,7 +59,7 @@ public sealed class MainForm : Form
         var title = new Label
         {
             AutoSize = true,
-            Text = "门板 KMFX 后处理工具",
+            Text = "酷家乐JSON后处理",
             Font = UiTheme.Ui(18f, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
@@ -313,7 +313,7 @@ public sealed class MainForm : Form
         try
         {
             string full = Path.GetFullPath(path);
-            string output = DoorPostProcessor.BuildOutputPath(full);
+            string output = JsonPostProcessor.BuildOutputPath(full);
             _inputPath = full;
             _outputPath = output;
             _inputBox.Text = full;
@@ -391,7 +391,7 @@ public sealed class MainForm : Form
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            result = await Task.Run(() => DoorPostProcessor.ProcessFile(inputPath));
+            result = await Task.Run(() => JsonPostProcessor.ProcessFile(inputPath));
         }
         catch (ProcessingException ex)
         {

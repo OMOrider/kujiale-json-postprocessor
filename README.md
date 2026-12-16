@@ -1,6 +1,6 @@
-# 家具 JSON 后处理工具
+# 酷家乐JSON后处理
 
-本仓库用于持续扩展家具对接 JSON 的规则化后处理；**当前版本已实现门板 KMFX 后处理程序**：读取家具对接 JSON，按门板子件上的 `KMFX`（开门方向）参数，把命中的子件 `modelName` 改为对应方向名称，并在同目录生成保留原始字节风格的 `后处理-<原文件名>` 副本。
+本仓库用于持续扩展酷家乐对接 JSON 的规则化后处理。**当前版本 v1.1.0 实现门板 KMFX 开门方向处理**：读取酷家乐对接 JSON，按门板子件上的 `KMFX`（开门方向）参数，把命中的子件 `modelName` 改为对应方向名称，并在同目录生成保留原始字节风格的 `后处理-<原文件名>` 副本。后续其他 JSON 字段处理功能可在同一工具和仓库中继续添加。
 
 当前版本：**v1.1.0**（规则基线 v1.1）。语言：C# / .NET 8 WinForms。许可证：[MIT](LICENSE)。
 
@@ -16,9 +16,9 @@
 ## 目录
 
 ```text
-├─ src/DoorPostProcess.Core/        规则解析、原文 patch、复核、原子写入、报告模型
-├─ src/DoorPostProcess.App/         WinForms 主窗口、成功报告、错误弹窗、主题
-├─ tests/DoorPostProcess.Tests/     控制台回归测试（通用 16 项 + 可选私有金标准 4 项）
+├─ src/KujialeJsonPostProcessor.Core/        规则解析、原文 patch、复核、原子写入、报告模型
+├─ src/KujialeJsonPostProcessor.App/         WinForms 主窗口、成功报告、错误弹窗、主题
+├─ tests/KujialeJsonPostProcessor.Tests/     控制台回归测试（通用 16 项 + 可选私有金标准 4 项）
 ├─ docs/                            需求、界面原型、验收用例、实现与验收记录
 ├─ LICENSE
 └─ README.md
@@ -29,11 +29,11 @@
 要求：Windows 10/11 x64、.NET 8 SDK。
 
 ```powershell
-dotnet build src\DoorPostProcess.App\DoorPostProcess.App.csproj -c Release
-dotnet publish src\DoorPostProcess.App\DoorPostProcess.App.csproj -c Release -r win-x64 --self-contained true -o release
+dotnet build src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release
+dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release -r win-x64 --self-contained true -o release
 ```
 
-发布为 win-x64 自包含单文件；只需分发发布目录里的 `门板KMFX后处理.exe`。用 WinForms 时 SDK 可能额外输出几个 WPF 原生 DLL，本程序不依赖它们。发布 exe 未签名，Windows 首次运行可能有 SmartScreen 提示，请自行核对哈希。
+发布为 win-x64 自包含单文件；只需分发发布目录里的 `酷家乐JSON后处理.exe`。用 WinForms 时 SDK 可能额外输出几个 WPF 原生 DLL，本程序不依赖它们。发布 exe 未签名，Windows 首次运行可能有 SmartScreen 提示，请自行核对哈希。
 
 双击 exe →“选择文件…”选择 JSON → 界面自动显示同目录输出与覆盖提示 →“开始处理”。成功弹出处理报告，失败弹出阻塞错误窗口。
 
@@ -41,10 +41,10 @@ dotnet publish src\DoorPostProcess.App\DoorPostProcess.App.csproj -c Release -r 
 
 ```powershell
 # 公开默认：纯合成测试，不读取任何真实客户数据（预期 passed=16 failed=0 skipped=4）
-dotnet run --project tests\DoorPostProcess.Tests\DoorPostProcess.Tests.csproj -c Release
+dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release
 
 # 可选：本地有私有真实样本及其旧版归档参考时（预期 passed=20 failed=0 skipped=0）
-dotnet run --project tests\DoorPostProcess.Tests\DoorPostProcess.Tests.csproj -c Release -- `
+dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release -- `
   "<private-sample.json>" "<archived-v1.0-reference.json>"
 ```
 

@@ -5,9 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <AssemblyName>DoorPostProcess.Tests</AssemblyName>
+    <AssemblyName>KujialeJsonPostProcessor.Tests</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\DoorPostProcess.Core\DoorPostProcess.Core.csproj" />
+    <ProjectReference Include="..\..\src\KujialeJsonPostProcessor.Core\KujialeJsonPostProcessor.Core.csproj" />
   </ItemGroup>
 </Project>

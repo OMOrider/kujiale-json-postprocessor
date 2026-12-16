@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace DoorPostProcess.Core;
+namespace KujialeJsonPostProcessor.Core;
 
 /// <summary>保留原始 UTF-8 字节位置的只读 JSON 语法树。仅用于校验、读取和定位，从不整体回写。</summary>
 public abstract class RawJsonNode

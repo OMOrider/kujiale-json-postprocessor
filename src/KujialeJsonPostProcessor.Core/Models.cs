@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace DoorPostProcess.Core;
+namespace KujialeJsonPostProcessor.Core;
 
 /// <summary>带阶段、对象定位和中文业务信息的可预期失败。失败即停止，不携带部分提交结果。</summary>
 public sealed class ProcessingException : Exception

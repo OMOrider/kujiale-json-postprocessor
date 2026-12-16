@@ -6,12 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <AssemblyName>门板KMFX后处理</AssemblyName>
-    <RootNamespace>DoorPostProcess.App</RootNamespace>
+    <AssemblyName>酷家乐JSON后处理</AssemblyName>
+    <RootNamespace>KujialeJsonPostProcessor.App</RootNamespace>
     <Version>1.1.0</Version>
     <FileVersion>1.1.0.0</FileVersion>
-    <AssemblyTitle>门板 KMFX 后处理工具</AssemblyTitle>
-    <Product>门板 KMFX 后处理工具</Product>
+    <AssemblyTitle>酷家乐JSON后处理</AssemblyTitle>
+    <Product>酷家乐JSON后处理</Product>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -24,6 +24,6 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\DoorPostProcess.Core\DoorPostProcess.Core.csproj" />
+    <ProjectReference Include="..\KujialeJsonPostProcessor.Core\KujialeJsonPostProcessor.Core.csproj" />
   </ItemGroup>
 </Project>

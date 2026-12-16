@@ -3,9 +3,9 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using DoorPostProcess.Core;
+using KujialeJsonPostProcessor.Core;
 
-namespace DoorPostProcess.Tests;
+namespace KujialeJsonPostProcessor.Tests;
 
 internal static class Program
 {
@@ -33,10 +33,10 @@ internal static class Program
         }
         bool hasArchivedReference = args.Length >= 2;
 
-        _tempRoot = Path.Combine(Path.GetTempPath(), "DoorPostProcess_Tests_" + Guid.NewGuid().ToString("N") + " 空格#中文");
+        _tempRoot = Path.Combine(Path.GetTempPath(), "KujialeJsonPostProcessor_Tests_" + Guid.NewGuid().ToString("N") + " 空格#中文");
         Directory.CreateDirectory(_tempRoot);
         Console.OutputEncoding = Encoding.UTF8;
-        Console.WriteLine("=== DoorPostProcess.Core automated tests ===");
+        Console.WriteLine("=== KujialeJsonPostProcessor.Core automated tests ===");
         Console.WriteLine("[usage] 无参数：仅运行不含私有数据的通用测试；传入两个参数：同时运行私有金标准回归。");
         Console.WriteLine("sample=" + (hasPrivateSample ? _samplePath : "(未提供；金标准用例跳过)"));
         Console.WriteLine("temp=" + _tempRoot);
@@ -212,7 +212,7 @@ internal static class Program
     private static ProcessingResult ProcessBytes(string dir, string fileName, byte[] bytes, Func<DateTime>? clock = null)
     {
         string input = WriteBytes(dir, fileName, bytes);
-        return DoorPostProcessor.ProcessFile(input, clock);
+        return JsonPostProcessor.ProcessFile(input, clock);
     }
 
     private static void AssertSummary(ProcessingResult r, int scanned, int parents, int direct, int matched, int excluded, int targets, int modified, int conforming)
@@ -254,7 +254,7 @@ internal static class Program
         byte[] sentinel = Encoding.UTF8.GetBytes("旧目标哨兵-SENTINEL-" + Guid.NewGuid().ToString("N"));
         File.WriteAllBytes(outputPath, sentinel);
         byte[] inputBefore = File.ReadAllBytes(inputPath);
-        var ex = ExpectProcessingException(() => DoorPostProcessor.ProcessFile(inputPath), expectedStage, messageContains);
+        var ex = ExpectProcessingException(() => JsonPostProcessor.ProcessFile(inputPath), expectedStage, messageContains);
         AssertByteEqual(sentinel, File.ReadAllBytes(outputPath), "sentinel old target preserved");
         AssertByteEqual(inputBefore, File.ReadAllBytes(inputPath), "input preserved after failure");
         var names = Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).OrderBy(x => x, StringComparer.Ordinal).ToArray();
@@ -266,14 +266,14 @@ internal static class Program
     {
         string inputPath = WriteBytes(dir, "input.json", inputBytes);
         byte[] inputBefore = File.ReadAllBytes(inputPath);
-        var ex = ExpectProcessingException(() => DoorPostProcessor.ProcessFile(inputPath), expectedStage, messageContains);
+        var ex = ExpectProcessingException(() => JsonPostProcessor.ProcessFile(inputPath), expectedStage, messageContains);
         AssertTrue(!File.Exists(Path.Combine(dir, "后处理-input.json")), "no new output on failure");
         AssertByteEqual(inputBefore, File.ReadAllBytes(inputPath), "input preserved");
         AssertEqual(1, Directory.GetFiles(dir).Length, "only input remains, no temp");
         return ex;
     }
 
-    private static byte[] ExpectedByPlan(byte[] original, DoorPostProcessor.PlannedResult plan)
+    private static byte[] ExpectedByPlan(byte[] original, JsonPostProcessor.PlannedResult plan)
     {
         var patches = plan.Targets.Where(t => t.Detail.Changed).OrderBy(t => t.ModelNameNode.Start).ToList();
         using var ms = new MemoryStream();
@@ -309,14 +309,14 @@ internal static class Program
     {
         foreach (var (text, expected) in new (string, int)[] { ("0", 0), ("4", 4), ("4.0", 4), ("1.0", 1), (" 2 ", 2), ("+3", 3), ("4.000", 4), ("2e0", 2), ("-0.0", 0) })
         {
-            AssertTrue(DoorPostProcessor.TryNormalizeKmfValue(text, out int actual), "should be valid: [" + text + "]");
+            AssertTrue(JsonPostProcessor.TryNormalizeKmfValue(text, out int actual), "should be valid: [" + text + "]");
             AssertEqual(expected, actual, "normalized " + text);
         }
         foreach (string text in new[] { "", " ", "5", "-1", "4.5", "abc", "NaN", "Infinity", "-Infinity", "1,0", "0x1", "1e100", "4.0.0" })
-            AssertTrue(!DoorPostProcessor.TryNormalizeKmfValue(text, out _), "should be invalid: [" + text + "]");
-        AssertTrue(!DoorPostProcessor.TryNormalizeKmfValue(null, out _), "null invalid");
+            AssertTrue(!JsonPostProcessor.TryNormalizeKmfValue(text, out _), "should be invalid: [" + text + "]");
+        AssertTrue(!JsonPostProcessor.TryNormalizeKmfValue(null, out _), "null invalid");
         string[] names = { "左开门板", "右开门板", "上开门板", "下开门板", "平板门" };
-        for (int i = 0; i < names.Length; i++) AssertEqual(names[i], DoorPostProcessor.MapModelName(i), "mapping " + i);
+        for (int i = 0; i < names.Length; i++) AssertEqual(names[i], JsonPostProcessor.MapModelName(i), "mapping " + i);
     }
 
     private static void TestGoldenNewSample()
@@ -326,7 +326,7 @@ internal static class Program
         string input = WriteBytes(dir, fileName, _sampleBytes);
         DateTime mtimeBefore = File.GetLastWriteTimeUtc(input);
         DateTime fixedNow = new(2026, 12, 16, 13, 30, 45, DateTimeKind.Local);
-        ProcessingResult r = DoorPostProcessor.ProcessFile(input, () => fixedNow);
+        ProcessingResult r = JsonPostProcessor.ProcessFile(input, () => fixedNow);
         AssertSummary(r, 366, 10, 16, 12, 6, 6, 5, 1);
         AssertEqual(false, r.OverwroteExisting, "first overwrite flag");
         AssertEqual(Path.Combine(dir, "后处理-" + fileName), r.OutputPath, "output formula");
@@ -357,7 +357,7 @@ internal static class Program
         }
         AssertTrue(r.Excluded.All(e => e.ChildName.Contains("中间件", StringComparison.Ordinal)), "all excluded contain 中间件");
         AssertEqual(6, r.Excluded.Select(e => e.Sequence).Distinct().Count(), "excluded unique");
-        var plan = DoorPostProcessor.BuildPlan(_sampleBytes);
+        var plan = JsonPostProcessor.BuildPlan(_sampleBytes);
         AssertEqual(6, plan.Targets.Count, "plan target count");
         AssertEqual(5, plan.Targets.Count(t => t.Detail.Changed), "plan changed count");
         int changed = 0;
@@ -406,7 +406,7 @@ internal static class Program
         string fileName = Path.GetFileName(_samplePath);
         input = WriteBytes(dir, fileName, _sampleBytes);
         output = Path.Combine(dir, "后处理-" + fileName);
-        return DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 30, 45, DateTimeKind.Local)).OutputSha256.Length == 64
+        return JsonPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 30, 45, DateTimeKind.Local)).OutputSha256.Length == 64
             ? File.ReadAllBytes(output) : throw new Exception("unreachable");
     }
 
@@ -418,7 +418,7 @@ internal static class Program
         string output = Path.Combine(dir, "后处理-" + fileName);
         byte[] sentinel = Encoding.UTF8.GetBytes("这个旧目标必须被成功结果覆盖");
         File.WriteAllBytes(output, sentinel);
-        var r1 = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 31, 0, DateTimeKind.Local));
+        var r1 = JsonPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 31, 0, DateTimeKind.Local));
         AssertSummary(r1, 366, 10, 16, 12, 6, 6, 5, 1);
         AssertEqual(true, r1.OverwroteExisting, "overwrote existing");
         byte[] out1 = File.ReadAllBytes(output);
@@ -426,7 +426,7 @@ internal static class Program
         AssertTrue(out1.Length != sentinel.Length, "sentinel replaced by real result");
 
         File.WriteAllBytes(output, sentinel);
-        var r2 = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 32, 0, DateTimeKind.Local));
+        var r2 = JsonPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 32, 0, DateTimeKind.Local));
         byte[] out2 = File.ReadAllBytes(output);
         AssertEqual(true, r2.OverwroteExisting, "overwrote existing second");
         AssertByteEqual(out1, out2, "deterministic overwrite bytes");
@@ -440,11 +440,11 @@ internal static class Program
         string dir = NewCase("golden_idempotence");
         string fileName = Path.GetFileName(_samplePath);
         string input = WriteBytes(dir, fileName, _sampleBytes);
-        var first = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 33, 0, DateTimeKind.Local));
+        var first = JsonPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 33, 0, DateTimeKind.Local));
         string firstOutPath = first.OutputPath;
         byte[] firstBytes = File.ReadAllBytes(firstOutPath);
         string doubledName = "后处理-" + Path.GetFileName(firstOutPath);
-        var second = DoorPostProcessor.ProcessFile(firstOutPath, () => new DateTime(2026, 12, 16, 13, 34, 0, DateTimeKind.Local));
+        var second = JsonPostProcessor.ProcessFile(firstOutPath, () => new DateTime(2026, 12, 16, 13, 34, 0, DateTimeKind.Local));
         AssertSummary(second, 366, 10, 16, 12, 6, 6, 0, 6);
         AssertEqual(true, Path.GetFileName(second.InputPath).StartsWith("后处理-", StringComparison.Ordinal), "input already prefixed");
         AssertEqual(Path.Combine(dir, doubledName), second.OutputPath, "double prefix formula");
@@ -453,7 +453,7 @@ internal static class Program
         AssertByteEqual(firstBytes, secondBytes, "all conform input yields identical bytes");
         AssertEqual(second.InputSha256, second.OutputSha256, "idempotent hashes");
         AssertEqual(3, Directory.GetFiles(dir).Length, "three files: original, first output, double-prefixed output");
-        var third = DoorPostProcessor.ProcessFile(firstOutPath, () => new DateTime(2026, 12, 16, 13, 35, 0, DateTimeKind.Local));
+        var third = JsonPostProcessor.ProcessFile(firstOutPath, () => new DateTime(2026, 12, 16, 13, 35, 0, DateTimeKind.Local));
         AssertEqual(true, third.OverwroteExisting, "third run overwrites doubled target");
         AssertByteEqual(firstBytes, File.ReadAllBytes(third.OutputPath), "overwrite idempotent bytes");
     }
@@ -465,7 +465,7 @@ internal static class Program
         AssertEqual(5687946, oldBytes.Length, "old reference known size");
         string dir = NewCase("old_layout_reference");
         string input = WriteBytes(dir, "old-layout.json", oldBytes);
-        var result = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 36, 0, DateTimeKind.Local));
+        var result = JsonPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 36, 0, DateTimeKind.Local));
         AssertSummary(result, 366, 10, 16, 12, 6, 6, 0, 6);
         AssertTrue(result.Targets.All(t => t.KmfSource.StartsWith("ignoreParameters[", StringComparison.Ordinal)), "old location is ignoreParameters");
         AssertTrue(result.Targets.All(t => t.KmfIntegerValue == GoldenInts[t.Sequence - 1]), "old values same");
@@ -672,7 +672,7 @@ internal static class Program
     {
         string dirMissing = NewCase("missing_input");
         string missing = Path.Combine(dirMissing, "不存在.json");
-        ExpectProcessingException(() => DoorPostProcessor.ProcessFile(missing), "读取输入文件");
+        ExpectProcessingException(() => JsonPostProcessor.ProcessFile(missing), "读取输入文件");
 
         string dir = NewCase("locked_target");
         var c = Child("c", "旧名称", parameters: Arr(KmfEntry("1")));
@@ -684,7 +684,7 @@ internal static class Program
         ProcessingException? caught = null;
         using (var fs = new FileStream(output, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            try { DoorPostProcessor.ProcessFile(inputPath); }
+            try { JsonPostProcessor.ProcessFile(inputPath); }
             catch (ProcessingException ex) { caught = ex; }
         }
         AssertTrue(caught != null, "locked target must throw ProcessingException");
@@ -699,7 +699,7 @@ internal static class Program
         string output2 = Path.Combine(dirDir, "后处理-input.json");
         Directory.CreateDirectory(output2);
         bool threw = false;
-        try { DoorPostProcessor.ProcessFile(inputPath2); } catch (ProcessingException ex) { threw = true; AssertEqual("提交输出文件", ex.Stage, "dir target stage"); }
+        try { JsonPostProcessor.ProcessFile(inputPath2); } catch (ProcessingException ex) { threw = true; AssertEqual("提交输出文件", ex.Stage, "dir target stage"); }
         AssertTrue(threw, "target-is-directory should fail");
         AssertTrue(Directory.Exists(output2), "old directory preserved");
         AssertEqual(1, Directory.GetFiles(dirDir).Length, "only input file plus directory; no temp residue");
@@ -713,14 +713,14 @@ internal static class Program
         string fileName = "后处理-零命中 空格#样本.json";
         string inputPath = WriteBytes(dir, fileName, input);
         DateTime mtimeBefore = File.GetLastWriteTimeUtc(inputPath);
-        var r = DoorPostProcessor.ProcessFile(inputPath, () => new DateTime(2026, 12, 16, 14, 10, 0, DateTimeKind.Local));
+        var r = JsonPostProcessor.ProcessFile(inputPath, () => new DateTime(2026, 12, 16, 14, 10, 0, DateTimeKind.Local));
         AssertSummary(r, 2, 1, 1, 0, 0, 0, 0, 0);
         AssertEqual(Path.Combine(dir, "后处理-" + fileName), r.OutputPath, "prefixed filename gets another prefix");
         AssertEqual(false, r.OverwroteExisting, "zero target new overwrite flag false");
         AssertByteEqual(input, File.ReadAllBytes(r.OutputPath), "zero-match bytes identical");
         AssertEqual(Sha256(input), r.OutputSha256, "zero-match output hash same");
         AssertEqual(mtimeBefore, File.GetLastWriteTimeUtc(inputPath), "input mtime untouched");
-        var again = DoorPostProcessor.ProcessFile(inputPath);
+        var again = JsonPostProcessor.ProcessFile(inputPath);
         AssertEqual(true, again.OverwroteExisting, "second zero-target run overwrote");
         AssertByteEqual(input, File.ReadAllBytes(again.OutputPath), "overwrite zero match same bytes");
     }
@@ -748,7 +748,7 @@ internal static class Program
         byte[] input = new byte[payload.Length + 3];
         input[0] = 0xEF; input[1] = 0xBB; input[2] = 0xBF;
         payload.CopyTo(input, 3);
-        var plan = DoorPostProcessor.BuildPlan(input);
+        var plan = JsonPostProcessor.BuildPlan(input);
         AssertEqual(1, plan.Targets.Count, "raw fixture target count");
         var pt = plan.Targets[0];
         AssertEqual("旧名", pt.Detail.OriginalModelName, "escaped modelName decoded");

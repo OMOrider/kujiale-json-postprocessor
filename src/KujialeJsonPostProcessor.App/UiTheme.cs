@@ -1,7 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace DoorPostProcess.App;
+namespace KujialeJsonPostProcessor.App;
 
 internal static class UiTheme
 {
