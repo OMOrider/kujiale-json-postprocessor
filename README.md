@@ -62,6 +62,7 @@ dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcess
 - [验收用例](docs/03_验收用例.md)
 - [实现说明与验收记录](docs/04_实现与验收记录.md)
 - [v1.2 两阶段筛选与拖放](docs/05_v1.2_两阶段筛选与拖放.md)
+- [AGENTS.md](AGENTS.md)（给后续会话 / 其他 agent 的接手、开发与发布说明）
 
 ## 公开仓库范围
 
