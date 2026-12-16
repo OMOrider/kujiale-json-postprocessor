@@ -1,0 +1,786 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using DoorPostProcess.Core;
+
+namespace DoorPostProcess.Tests;
+
+internal static class Program
+{
+    private static int _passed;
+    private static int _failed;
+    private static int _skipped;
+    private static string _samplePath = "";
+    private static byte[] _sampleBytes = Array.Empty<byte>();
+    private static string _tempRoot = "";
+    private static string _oldReferencePath = "";
+    private static int _caseNumber;
+
+    private static int Main(string[] args)
+    {
+        bool hasPrivateSample = args.Length >= 1;
+        if (hasPrivateSample)
+        {
+            _samplePath = Path.GetFullPath(args[0]);
+            _sampleBytes = File.ReadAllBytes(_samplePath);
+        }
+        if (args.Length >= 2)
+        {
+            _oldReferencePath = Path.GetFullPath(args[1]);
+            if (!File.Exists(_oldReferencePath)) throw new FileNotFoundException("Archived old-layout reference not found.", _oldReferencePath);
+        }
+        bool hasArchivedReference = args.Length >= 2;
+
+        _tempRoot = Path.Combine(Path.GetTempPath(), "DoorPostProcess_Tests_" + Guid.NewGuid().ToString("N") + " 空格#中文");
+        Directory.CreateDirectory(_tempRoot);
+        Console.OutputEncoding = Encoding.UTF8;
+        Console.WriteLine("=== DoorPostProcess.Core automated tests ===");
+        Console.WriteLine("[usage] 无参数：仅运行不含私有数据的通用测试；传入两个参数：同时运行私有金标准回归。");
+        Console.WriteLine("sample=" + (hasPrivateSample ? _samplePath : "(未提供；金标准用例跳过)"));
+        Console.WriteLine("temp=" + _tempRoot);
+
+        try
+        {
+            Test("KMFX normalization and mapping", TestNormalizationAndMapping);
+            if (hasPrivateSample)
+            {
+                Test("Golden new sample: end-to-end, report data, byte-fidelity", () => TestGoldenNewSample());
+                Test("Golden new sample: overwrite existing target and determinism", TestGoldenOverwriteAndDeterminism);
+                Test("Golden new sample: all names conform + double prefix prefixing", TestGoldenIdempotenceAndDoublePrefix);
+            }
+            else
+            {
+                Skip("Golden new sample: end-to-end, report data, byte-fidelity", "需私有样本");
+                Skip("Golden new sample: overwrite existing target and determinism", "需私有样本");
+                Skip("Golden new sample: all names conform + double prefix prefixing", "需私有样本");
+            }
+            if (hasArchivedReference)
+                Test("Old-layout reference compatibility: ignoreParameters still accepted", TestOldLayoutReference);
+            else
+                Skip("Old-layout reference compatibility: ignoreParameters still accepted", "需私有旧版参考");
+            Test("Dual location: active parameters.name and old ignoreParameters both hit", TestDualLocation);
+            Test("Child matching negative cases: openDirection/simpleName/const do not hit", TestChildNegativeCases);
+            Test("ignored flag (true/false/missing/wrong type) does not affect business", TestIgnoredFlag);
+            Test("Parent search recursive at arbitrary depth", TestNestedParent);
+            Test("Parent requires prodCatId==498 and parameters.simpleName==KMFX", TestParentFilters);
+            Test("Only direct children, grandchildren ignored", TestNoGrandchildren);
+            Test("Middle excluded after hit; invalid excluded values do not fail", TestExcludedInvalidNotFail);
+            Test("Invalid KMFX values fail closed and keep sentinel/temp clean", TestInvalidKmfValues);
+            Test("Duplicate KMFX conflicts fail closed; equal duplicates accepted", TestDuplicates);
+            Test("Structural/encoding/JSON failures fail closed without output", TestStructuralAndParseFailures);
+            Test("Missing input and locked target are caught; old target preserved", TestFileFailures);
+            Test("Zero matches: identical bytes, overwrite flag, double prefix on prefixed filename", TestZeroMatchesAndPrefix);
+            Test("Already conforming targets: no text change, status and counts", TestAlreadyConforming);
+            Test("Raw byte fidelity: BOM, whitespace, escapes, numeric literals, non-ASCII", TestRawBytesFidelity);
+            Test("Report text formatter includes all run/summary/target info", TestReportFormatter);
+        }
+        finally
+        {
+            try { if (Directory.Exists(_tempRoot)) Directory.Delete(_tempRoot, true); } catch { }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("RESULT: passed=" + _passed + " failed=" + _failed + " skipped=" + _skipped);
+        if (_failed > 0)
+        {
+            foreach (var f in _failures) Console.Error.WriteLine(f);
+            return 1;
+        }
+        if (hasPrivateSample && _passed + _skipped != 20)
+        {
+            Console.Error.WriteLine("ERROR: full private regression must execute exactly 20 tests.");
+            return 1;
+        }
+        return 0;
+    }
+
+    private static void Skip(string name, string reason)
+    {
+        _skipped++;
+        Console.WriteLine("[SKIP] " + name + " :: " + reason);
+    }
+
+    private static readonly List<string> _failures = new();
+
+    private static void Test(string name, Action body)
+    {
+        try
+        {
+            body();
+            _passed++;
+            Console.WriteLine("[PASS] " + name);
+        }
+        catch (Exception ex)
+        {
+            _failed++;
+            string message = "[FAIL] " + name + " :: " + ex.GetType().Name + ": " + ex.Message + "\n" + ex.StackTrace;
+            _failures.Add(message);
+            Console.Error.WriteLine(message);
+        }
+    }
+
+    private static void AssertTrue(bool condition, string label)
+    {
+        if (!condition) throw new Exception("AssertTrue failed: " + label);
+    }
+
+    private static void AssertEqual<T>(T expected, T actual, string label)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+            throw new Exception(label + ": expected=[" + expected + "] actual=[" + actual + "]");
+    }
+
+    private static void AssertContains(string needle, string? haystack, string label)
+    {
+        if (haystack is null || !haystack.Contains(needle, StringComparison.Ordinal))
+            throw new Exception(label + ": missing [" + needle + "] in [" + haystack + "]");
+    }
+
+    private static void AssertByteEqual(byte[] expected, byte[] actual, string label)
+    {
+        if (expected.Length != actual.Length)
+            throw new Exception(label + ": length expected=" + expected.Length + " actual=" + actual.Length);
+        for (int i = 0; i < expected.Length; i++)
+            if (expected[i] != actual[i]) throw new Exception(label + ": differs at byte " + i + " expected=" + expected[i] + " actual=" + actual[i]);
+    }
+
+    private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private static string NewCase(string label)
+    {
+        string dir = Path.Combine(_tempRoot, (_caseNumber++).ToString("D2") + "_" + label);
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    private static string WriteBytes(string dir, string fileName, byte[] bytes)
+    {
+        string path = Path.Combine(dir, fileName);
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    private static JsonArray Arr(params JsonNode?[] items)
+    {
+        var a = new JsonArray();
+        foreach (var item in items) a.Add(item);
+        return a;
+    }
+
+    private static JsonObject KmfEntry(string value)
+    {
+        return new JsonObject { ["name"] = "KMFX", ["value"] = value };
+    }
+
+    private static JsonObject ParentParam()
+    {
+        return new JsonObject { ["name"] = "openDirection", ["simpleName"] = "KMFX", ["value"] = "1" };
+    }
+
+    private static JsonObject Child(string id, string name, JsonArray? parameters = null, JsonArray? ignoreParameters = null, JsonArray? subModels = null)
+    {
+        var o = new JsonObject { ["id"] = id, ["modelName"] = name };
+        if (parameters is not null) o["parameters"] = parameters;
+        if (ignoreParameters is not null) o["ignoreParameters"] = ignoreParameters;
+        if (subModels is not null) o["subModels"] = subModels;
+        return o;
+    }
+
+    private static JsonObject Parent(string id, JsonArray children, string name = "合格父模型", int? prodCatId = 498, JsonArray? parameters = null)
+    {
+        var o = new JsonObject { ["id"] = id, ["modelName"] = name };
+        if (prodCatId.HasValue) o["prodCatId"] = prodCatId.Value;
+        o["parameters"] = parameters ?? Arr(ParentParam());
+        o["subModels"] = children;
+        return o;
+    }
+
+    private static byte[] RootBytes(params JsonObject[] roots)
+    {
+        var root = new JsonObject { ["paramModel"] = Arr(roots) };
+        return JsonBytes(root);
+    }
+
+    private static byte[] JsonBytes(JsonNode root)
+    {
+        var options = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        return Encoding.UTF8.GetBytes(root.ToJsonString(options));
+    }
+
+    private static ProcessingResult ProcessBytes(string dir, string fileName, byte[] bytes, Func<DateTime>? clock = null)
+    {
+        string input = WriteBytes(dir, fileName, bytes);
+        return DoorPostProcessor.ProcessFile(input, clock);
+    }
+
+    private static void AssertSummary(ProcessingResult r, int scanned, int parents, int direct, int matched, int excluded, int targets, int modified, int conforming)
+    {
+        AssertEqual(scanned, r.Summary.ScannedModels, "scanned");
+        AssertEqual(parents, r.Summary.QualifiedParents, "qualified parents");
+        AssertEqual(direct, r.Summary.DirectChildren, "direct children");
+        AssertEqual(matched, r.Summary.MatchedCandidates, "matched candidates");
+        AssertEqual(excluded, r.Summary.ExcludedMiddle, "excluded");
+        AssertEqual(targets, r.Summary.FinalTargets, "targets");
+        AssertEqual(modified, r.Summary.Modified, "modified");
+        AssertEqual(conforming, r.Summary.AlreadyConforming, "conforming");
+        AssertEqual(targets, r.Targets.Count, "targets detail count");
+        AssertEqual(excluded, r.Excluded.Count, "excluded detail count");
+        AssertEqual(modified + conforming, targets, "modified+conforming");
+    }
+
+    private static ProcessingException ExpectProcessingException(Action action, string expectedStage, string? messageContains = null)
+    {
+        try
+        {
+            action();
+            throw new Exception("Expected ProcessingException [" + expectedStage + "] but action succeeded");
+        }
+        catch (ProcessingException ex)
+        {
+            AssertEqual(expectedStage, ex.Stage, "failure stage");
+            if (messageContains is not null) AssertContains(messageContains, ex.Message, "failure message");
+            return ex;
+        }
+    }
+
+    /// <summary>失败测试：旧目标有哨兵，输入有内容；失败后两者逐字节不变，且没有临时残留。</summary>
+    private static ProcessingException AssertFailClosed(string dir, byte[] inputBytes, string expectedStage, string? messageContains = null)
+    {
+        string inputPath = Path.Combine(dir, "input.json");
+        string outputPath = Path.Combine(dir, "后处理-input.json");
+        File.WriteAllBytes(inputPath, inputBytes);
+        byte[] sentinel = Encoding.UTF8.GetBytes("旧目标哨兵-SENTINEL-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllBytes(outputPath, sentinel);
+        byte[] inputBefore = File.ReadAllBytes(inputPath);
+        var ex = ExpectProcessingException(() => DoorPostProcessor.ProcessFile(inputPath), expectedStage, messageContains);
+        AssertByteEqual(sentinel, File.ReadAllBytes(outputPath), "sentinel old target preserved");
+        AssertByteEqual(inputBefore, File.ReadAllBytes(inputPath), "input preserved after failure");
+        var names = Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        AssertByteEqual(Encoding.UTF8.GetBytes("input.json|后处理-input.json"), Encoding.UTF8.GetBytes(string.Join("|", names)), "no temp residue");
+        return ex;
+    }
+
+    private static ProcessingException AssertFailNoOutput(string dir, byte[] inputBytes, string expectedStage, string? messageContains = null)
+    {
+        string inputPath = WriteBytes(dir, "input.json", inputBytes);
+        byte[] inputBefore = File.ReadAllBytes(inputPath);
+        var ex = ExpectProcessingException(() => DoorPostProcessor.ProcessFile(inputPath), expectedStage, messageContains);
+        AssertTrue(!File.Exists(Path.Combine(dir, "后处理-input.json")), "no new output on failure");
+        AssertByteEqual(inputBefore, File.ReadAllBytes(inputPath), "input preserved");
+        AssertEqual(1, Directory.GetFiles(dir).Length, "only input remains, no temp");
+        return ex;
+    }
+
+    private static byte[] ExpectedByPlan(byte[] original, DoorPostProcessor.PlannedResult plan)
+    {
+        var patches = plan.Targets.Where(t => t.Detail.Changed).OrderBy(t => t.ModelNameNode.Start).ToList();
+        using var ms = new MemoryStream();
+        int cursor = 0;
+        foreach (var p in patches)
+        {
+            ms.Write(original, cursor, p.ModelNameNode.Start - cursor);
+            byte[] repl = Encoding.UTF8.GetBytes("\"" + p.NewModelName + "\"");
+            ms.Write(repl, 0, repl.Length);
+            cursor = p.ModelNameNode.End;
+        }
+        ms.Write(original, cursor, original.Length - cursor);
+        return ms.ToArray();
+    }
+
+    private static readonly string[] GoldenIds =
+    {
+        "7085FDC5-690E-44D3-A1FB-117F7A18125F",
+        "517B05AA-EED4-4B07-9B87-CB7F4079B2B9",
+        "625684DB-1167-4293-B525-63B2C4359282",
+        "1EA48160-EEDF-4122-8820-6FD7969106C3",
+        "E66307AE-76A9-4CEC-9DC2-27A728F0A12F",
+        "768F04C7-9B3F-4C3D-9DAB-F69B948C9824"
+    };
+    private static readonly string[] GoldenOldNames = { "平板门", "J型拉手门板-另加工", "平板门", "J型拉手门板-另加工", "平板门", "J型拉手门板-另加工" };
+    private static readonly string[] GoldenNewNames = { "平板门", "右开门板", "左开门板", "右开门板", "上开门板", "下开门板" };
+    private static readonly int[] GoldenInts = { 4, 1, 0, 1, 2, 3 };
+    private static readonly string[] GoldenRaw = { "4.0", "1.0", "0.0", "1.0", "2.0", "3.0" };
+    private static readonly string[] GoldenParents = { "免漆平板门", "J型拉手门板", "免漆平板门", "J型拉手门板", "免漆平板门", "J型拉手门板" };
+    private static readonly bool[] GoldenChanged = { false, true, true, true, true, true };
+
+    private static void TestNormalizationAndMapping()
+    {
+        foreach (var (text, expected) in new (string, int)[] { ("0", 0), ("4", 4), ("4.0", 4), ("1.0", 1), (" 2 ", 2), ("+3", 3), ("4.000", 4), ("2e0", 2), ("-0.0", 0) })
+        {
+            AssertTrue(DoorPostProcessor.TryNormalizeKmfValue(text, out int actual), "should be valid: [" + text + "]");
+            AssertEqual(expected, actual, "normalized " + text);
+        }
+        foreach (string text in new[] { "", " ", "5", "-1", "4.5", "abc", "NaN", "Infinity", "-Infinity", "1,0", "0x1", "1e100", "4.0.0" })
+            AssertTrue(!DoorPostProcessor.TryNormalizeKmfValue(text, out _), "should be invalid: [" + text + "]");
+        AssertTrue(!DoorPostProcessor.TryNormalizeKmfValue(null, out _), "null invalid");
+        string[] names = { "左开门板", "右开门板", "上开门板", "下开门板", "平板门" };
+        for (int i = 0; i < names.Length; i++) AssertEqual(names[i], DoorPostProcessor.MapModelName(i), "mapping " + i);
+    }
+
+    private static void TestGoldenNewSample()
+    {
+        string dir = NewCase("golden_new_空格 #中文");
+        string fileName = Path.GetFileName(_samplePath);
+        string input = WriteBytes(dir, fileName, _sampleBytes);
+        DateTime mtimeBefore = File.GetLastWriteTimeUtc(input);
+        DateTime fixedNow = new(2026, 12, 16, 13, 30, 45, DateTimeKind.Local);
+        ProcessingResult r = DoorPostProcessor.ProcessFile(input, () => fixedNow);
+        AssertSummary(r, 366, 10, 16, 12, 6, 6, 5, 1);
+        AssertEqual(false, r.OverwroteExisting, "first overwrite flag");
+        AssertEqual(Path.Combine(dir, "后处理-" + fileName), r.OutputPath, "output formula");
+        AssertEqual(fixedNow, r.CompletedAt, "completed time from clock");
+        AssertEqual("2026-12-16 13:30:45", r.CompletedAtText, "completed display text");
+        AssertEqual(Sha256(_sampleBytes), r.InputSha256, "input hash report");
+        AssertByteEqual(_sampleBytes, File.ReadAllBytes(input), "input bytes unchanged");
+        AssertEqual(mtimeBefore, File.GetLastWriteTimeUtc(input), "input last-write time unchanged");
+        byte[] outBytes = File.ReadAllBytes(r.OutputPath);
+        AssertEqual(r.OutputSha256, Sha256(outBytes), "output hash report");
+        AssertTrue(!string.Equals(r.InputSha256, r.OutputSha256, StringComparison.Ordinal), "new sample should change bytes");
+        AssertEqual(6, r.Targets.Count, "golden targets");
+        AssertEqual(6, r.Excluded.Count, "golden excluded");
+        for (int i = 0; i < 6; i++)
+        {
+            var t = r.Targets[i];
+            AssertEqual(i + 1, t.Sequence, "seq");
+            AssertEqual(GoldenIds[i], t.ChildId, "child id");
+            AssertEqual(GoldenOldNames[i], t.ChildName, "child old name");
+            AssertEqual(GoldenOldNames[i], t.OriginalModelName, "original name");
+            AssertEqual(GoldenNewNames[i], t.NewModelName, "new name");
+            AssertEqual(GoldenParents[i], t.ParentName, "parent name");
+            AssertEqual(GoldenInts[i], t.KmfIntegerValue, "int value");
+            AssertEqual(GoldenRaw[i], t.KmfRawValue, "raw value");
+            AssertEqual("parameters[9].name", t.KmfSource, "KMFX v1.1 active source");
+            AssertEqual(GoldenChanged[i], t.Changed, "changed flag");
+            AssertEqual(GoldenChanged[i] ? "已修改" : "名称已符合", t.Status, "status");
+        }
+        AssertTrue(r.Excluded.All(e => e.ChildName.Contains("中间件", StringComparison.Ordinal)), "all excluded contain 中间件");
+        AssertEqual(6, r.Excluded.Select(e => e.Sequence).Distinct().Count(), "excluded unique");
+        var plan = DoorPostProcessor.BuildPlan(_sampleBytes);
+        AssertEqual(6, plan.Targets.Count, "plan target count");
+        AssertEqual(5, plan.Targets.Count(t => t.Detail.Changed), "plan changed count");
+        int changed = 0;
+        foreach (var p in plan.Targets.Where(t => t.Detail.Changed))
+        {
+            changed++;
+            AssertByteEqual(Encoding.UTF8.GetBytes("\"" + p.Detail.OriginalModelName + "\""), _sampleBytes.AsSpan(p.ModelNameNode.Start, p.ModelNameNode.End - p.ModelNameNode.Start).ToArray(), "old value raw span");
+        }
+        AssertEqual(5, changed, "changed spans");
+        AssertByteEqual(ExpectedByPlan(_sampleBytes, plan), outBytes, "byte-exact expected patch");
+        int original1190 = CountOccurrences(_sampleBytes, Encoding.UTF8.GetBytes("1190.0"));
+        int output1190 = CountOccurrences(outBytes, Encoding.UTF8.GetBytes("1190.0"));
+        AssertEqual(original1190, output1190, "1190.0 literal occurrences preserved");
+        using JsonDocument parsedOut = JsonDocument.Parse(outBytes);
+        AssertEqual(JsonValueKind.Object, parsedOut.RootElement.ValueKind, "output valid JSON object");
+        string report = ReportTextFormatter.ToText(r);
+        foreach (string expected in new[] { "处理报告 — 成功", r.InputPath, r.OutputPath, r.CompletedAtText, "覆盖已有目标：否", "处理成功", "主树扫描模型数：366", "合格父模型数：10", "合格父模型的直接子模型数：16", "命中 KMFX 的直接子模型数：12", "因 modelName 含“中间件”被排除数：6", "最终目标模型数：6", "实际修改 modelName 数：5", "名称已符合、无需修改数：1", "【排除项】" })
+            AssertContains(expected, report, "report text");
+        foreach (var t in r.Targets)
+        {
+            AssertContains(t.ChildId, report, "report child id");
+            AssertContains(t.ParentId, report, "report parent id");
+            AssertContains(t.NewModelName, report, "report new name");
+        }
+        // 不遗漏任何文件或留下临时文件。
+        var names = Directory.GetFiles(dir).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+        AssertEqual(2, names.Length, "golden dir file count");
+        AssertTrue(names[0] == fileName && names[1] == "后处理-" + fileName, "golden dir expected two files");
+    }
+
+    private static int CountOccurrences(byte[] haystack, byte[] needle)
+    {
+        int count = 0;
+        for (int i = 0; i <= haystack.Length - needle.Length; i++)
+        {
+            bool ok = true;
+            for (int j = 0; j < needle.Length; j++) if (haystack[i + j] != needle[j]) { ok = false; break; }
+            if (ok) count++;
+        }
+        return count;
+    }
+
+    private static byte[] RunGoldenInTemp(string label, out string input, out string output)
+    {
+        string dir = NewCase(label);
+        string fileName = Path.GetFileName(_samplePath);
+        input = WriteBytes(dir, fileName, _sampleBytes);
+        output = Path.Combine(dir, "后处理-" + fileName);
+        return DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 30, 45, DateTimeKind.Local)).OutputSha256.Length == 64
+            ? File.ReadAllBytes(output) : throw new Exception("unreachable");
+    }
+
+    private static void TestGoldenOverwriteAndDeterminism()
+    {
+        string dir = NewCase("golden_overwrite");
+        string fileName = Path.GetFileName(_samplePath);
+        string input = WriteBytes(dir, fileName, _sampleBytes);
+        string output = Path.Combine(dir, "后处理-" + fileName);
+        byte[] sentinel = Encoding.UTF8.GetBytes("这个旧目标必须被成功结果覆盖");
+        File.WriteAllBytes(output, sentinel);
+        var r1 = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 31, 0, DateTimeKind.Local));
+        AssertSummary(r1, 366, 10, 16, 12, 6, 6, 5, 1);
+        AssertEqual(true, r1.OverwroteExisting, "overwrote existing");
+        byte[] out1 = File.ReadAllBytes(output);
+        AssertEqual(r1.OutputSha256, Sha256(out1), "overwrite output hash");
+        AssertTrue(out1.Length != sentinel.Length, "sentinel replaced by real result");
+
+        File.WriteAllBytes(output, sentinel);
+        var r2 = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 32, 0, DateTimeKind.Local));
+        byte[] out2 = File.ReadAllBytes(output);
+        AssertEqual(true, r2.OverwroteExisting, "overwrote existing second");
+        AssertByteEqual(out1, out2, "deterministic overwrite bytes");
+        AssertEqual(r1.OutputSha256, r2.OutputSha256, "deterministic hash");
+        AssertEqual(r1.InputSha256, r2.InputSha256, "original input unchanged");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "no temp residue after overwrite");
+    }
+
+    private static void TestGoldenIdempotenceAndDoublePrefix()
+    {
+        string dir = NewCase("golden_idempotence");
+        string fileName = Path.GetFileName(_samplePath);
+        string input = WriteBytes(dir, fileName, _sampleBytes);
+        var first = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 33, 0, DateTimeKind.Local));
+        string firstOutPath = first.OutputPath;
+        byte[] firstBytes = File.ReadAllBytes(firstOutPath);
+        string doubledName = "后处理-" + Path.GetFileName(firstOutPath);
+        var second = DoorPostProcessor.ProcessFile(firstOutPath, () => new DateTime(2026, 12, 16, 13, 34, 0, DateTimeKind.Local));
+        AssertSummary(second, 366, 10, 16, 12, 6, 6, 0, 6);
+        AssertEqual(true, Path.GetFileName(second.InputPath).StartsWith("后处理-", StringComparison.Ordinal), "input already prefixed");
+        AssertEqual(Path.Combine(dir, doubledName), second.OutputPath, "double prefix formula");
+        AssertEqual(false, second.OverwroteExisting, "second output new");
+        byte[] secondBytes = File.ReadAllBytes(second.OutputPath);
+        AssertByteEqual(firstBytes, secondBytes, "all conform input yields identical bytes");
+        AssertEqual(second.InputSha256, second.OutputSha256, "idempotent hashes");
+        AssertEqual(3, Directory.GetFiles(dir).Length, "three files: original, first output, double-prefixed output");
+        var third = DoorPostProcessor.ProcessFile(firstOutPath, () => new DateTime(2026, 12, 16, 13, 35, 0, DateTimeKind.Local));
+        AssertEqual(true, third.OverwroteExisting, "third run overwrites doubled target");
+        AssertByteEqual(firstBytes, File.ReadAllBytes(third.OutputPath), "overwrite idempotent bytes");
+    }
+
+    private static void TestOldLayoutReference()
+    {
+        if (!File.Exists(_oldReferencePath)) throw new Exception("old reference file not found: " + _oldReferencePath);
+        byte[] oldBytes = File.ReadAllBytes(_oldReferencePath);
+        AssertEqual(5687946, oldBytes.Length, "old reference known size");
+        string dir = NewCase("old_layout_reference");
+        string input = WriteBytes(dir, "old-layout.json", oldBytes);
+        var result = DoorPostProcessor.ProcessFile(input, () => new DateTime(2026, 12, 16, 13, 36, 0, DateTimeKind.Local));
+        AssertSummary(result, 366, 10, 16, 12, 6, 6, 0, 6);
+        AssertTrue(result.Targets.All(t => t.KmfSource.StartsWith("ignoreParameters[", StringComparison.Ordinal)), "old location is ignoreParameters");
+        AssertTrue(result.Targets.All(t => t.KmfIntegerValue == GoldenInts[t.Sequence - 1]), "old values same");
+        AssertTrue(result.Targets.All(t => t.NewModelName == GoldenNewNames[t.Sequence - 1]), "old mapping same");
+        AssertEqual(Sha256(oldBytes), result.OutputSha256, "old all-conforming output same");
+        AssertByteEqual(oldBytes, File.ReadAllBytes(result.OutputPath), "old bytes unchanged");
+    }
+
+    private static void TestDualLocation()
+    {
+        string dir = NewCase("dual_location");
+        var active = Child("c-active", "旧名称甲", parameters: Arr(new JsonObject { ["name"] = "openDirection", ["value"] = "4.0" }, KmfEntry("1.0")));
+        var old = Child("c-old", "旧名称乙", ignoreParameters: Arr(KmfEntry("0.0")));
+        byte[] input = RootBytes(Parent("p", Arr(active, old)));
+        var r = ProcessBytes(dir, "input.json", input, () => new DateTime(2026, 12, 16, 14, 0, 0, DateTimeKind.Local));
+        AssertSummary(r, 3, 1, 2, 2, 0, 2, 2, 0);
+        AssertEqual("parameters[1].name", r.Targets[0].KmfSource, "new active source");
+        AssertEqual("ignoreParameters[0].name", r.Targets[1].KmfSource, "old ignore source");
+        AssertEqual("右开门板", r.Targets[0].NewModelName, "active value1->right");
+        AssertEqual("左开门板", r.Targets[1].NewModelName, "old ignore value0->left");
+        AssertEqual("旧名称甲", r.Targets[0].OriginalModelName, "orig active");
+        AssertEqual("旧名称乙", r.Targets[1].OriginalModelName, "orig old");
+    }
+
+    private static void TestChildNegativeCases()
+    {
+        string dir = NewCase("child_negative");
+        var c1 = Child("c1", "x1", parameters: Arr(new JsonObject { ["name"] = "openDirection", ["value"] = "1" }));
+        var c2 = Child("c2", "x2", parameters: Arr(new JsonObject { ["name"] = "openDirection", ["simpleName"] = "KMFX", ["value"] = "1" }));
+        var c3 = Child("c3", "x3", ignoreParameters: Arr(new JsonObject { ["name"] = "KMFQ", ["simpleName"] = "KMFX", ["value"] = "1" }));
+        var c4 = Child("c4", "x4", parameters: Arr());
+        var c5 = Child("c5", "x5");
+        c5["constParameters"] = Arr(KmfEntry("1"));
+        byte[] input = RootBytes(Parent("p", Arr(c1, c2, c3, c4, c5)));
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 6, 1, 5, 0, 0, 0, 0, 0);
+        AssertTrue(r.Targets.Count == 0, "no targets");
+        AssertByteEqual(input, File.ReadAllBytes(r.OutputPath), "no-match output identical");
+    }
+
+    private static void TestIgnoredFlag()
+    {
+        string dir = NewCase("ignored_flag");
+        var activeTrue = KmfEntry("0"); activeTrue["ignored"] = true;
+        var ignoreFalse = KmfEntry("1"); ignoreFalse["ignored"] = false;
+        var ignoreMissing = KmfEntry("2.0");
+        var badTypeFlag = KmfEntry("3"); badTypeFlag["ignored"] = "not-a-bool"; // 业务完全不读取
+        var c1 = Child("c1", "旧甲", parameters: Arr(activeTrue));
+        var c2 = Child("c2", "旧乙", ignoreParameters: Arr(ignoreFalse));
+        var c3 = Child("c3", "旧丙", ignoreParameters: Arr(ignoreMissing));
+        var c4 = Child("c4", "旧丁", parameters: Arr(badTypeFlag));
+        byte[] input = RootBytes(Parent("p", Arr(c1, c2, c3, c4)));
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 5, 1, 4, 4, 0, 4, 4, 0);
+        AssertEqual("左开门板", r.Targets[0].NewModelName, "ignored true active");
+        AssertEqual("右开门板", r.Targets[1].NewModelName, "ignored false ignore");
+        AssertEqual("上开门板", r.Targets[2].NewModelName, "ignored missing");
+        AssertEqual("下开门板", r.Targets[3].NewModelName, "ignored weird value ignored");
+    }
+
+    private static void TestNestedParent()
+    {
+        string dir = NewCase("nested_parent");
+        var child = Child("c", "旧名称", parameters: Arr(KmfEntry("1")));
+        var parent = Parent("p", Arr(child));
+        var wrapper = new JsonObject { ["id"] = "wrapper", ["modelName"] = "非合格外壳", ["subModels"] = Arr(parent) };
+        byte[] input = RootBytes(wrapper);
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 3, 1, 1, 1, 0, 1, 1, 0);
+        AssertEqual("c", r.Targets[0].ChildId, "nested target child");
+        AssertEqual("paramModel[0].subModels[0]", r.Targets[0].ParentPath, "nested parent path");
+        AssertEqual("paramModel[0].subModels[0].subModels[0]", r.Targets[0].ChildPath, "nested child path");
+    }
+
+    private static void TestParentFilters()
+    {
+        string dir = NewCase("parent_filters");
+        JsonObject MakeRoot(string id, int? cat, JsonArray p)
+        {
+            var child = Child("c-" + id, "旧名");
+            return Parent(id, Arr(child), name: "根" + id, prodCatId: cat, parameters: p);
+        }
+        var r1 = MakeRoot("r1", 499, Arr(ParentParam()));
+        var r2 = MakeRoot("r2", null, Arr(ParentParam()));
+        var r3 = MakeRoot("r3", 498, Arr(new JsonObject { ["name"] = "KMFX", ["value"] = "1" }));
+        var r4 = MakeRoot("r4", 498, Arr(new JsonObject { ["name"] = "openDirection", ["simpleName"] = "KMFQX", ["value"] = "1" }));
+        var parentParamIgnored = ParentParam(); parentParamIgnored["ignored"] = true;
+        var r5 = MakeRoot("r5", 498, Arr(parentParamIgnored));
+        var r5Child = (JsonObject)r5["subModels"]![0]!;
+        r5Child["ignoreParameters"] = Arr(KmfEntry("4.0"));
+        byte[] input = RootBytes(r1, r2, r3, r4, r5);
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 10, 1, 1, 1, 0, 1, 1, 0);
+        AssertEqual("c-r5", r.Targets[0].ChildId, "only r5 child target");
+        AssertEqual("r5", r.Targets[0].ParentId, "only r5 parent");
+        AssertEqual("平板门", r.Targets[0].NewModelName, "value4");
+    }
+
+    private static void TestNoGrandchildren()
+    {
+        string dir = NewCase("no_grandchildren");
+        var grandchild = Child("gc", "孙", parameters: Arr(KmfEntry("1")));
+        var direct = Child("direct", "直接子不命中", parameters: Arr(new JsonObject { ["name"] = "openDirection", ["value"] = "1" }), subModels: Arr(grandchild));
+        byte[] input = RootBytes(Parent("p", Arr(direct)));
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 3, 1, 1, 0, 0, 0, 0, 0);
+        AssertByteEqual(input, File.ReadAllBytes(r.OutputPath), "grandchild not touched");
+    }
+
+    private static void TestExcludedInvalidNotFail()
+    {
+        string dir = NewCase("excluded_invalid");
+        var e1 = Child("e1", "中间件(门板五金组合)", ignoreParameters: Arr(KmfEntry("not-a-number")));
+        var e2 = Child("e2", "中间件", parameters: Arr(KmfEntry("99")));
+        var e3 = Child("e3", "中间件-另加工", parameters: Arr(KmfEntry("0")));
+        var good = Child("good", "平板门", parameters: Arr(KmfEntry("4.0")));
+        byte[] input = RootBytes(Parent("p", Arr(e1, e2, e3, good)));
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 5, 1, 4, 4, 3, 1, 0, 1);
+        AssertEqual("good", r.Targets[0].ChildId, "only good target");
+        AssertEqual("名称已符合", r.Targets[0].Status, "good already conforms");
+        AssertTrue(r.Excluded.All(e => e.ChildName.Contains("中间件", StringComparison.Ordinal)), "excluded are middle");
+        AssertByteEqual(input, File.ReadAllBytes(r.OutputPath), "excluded invalid values don't affect bytes");
+    }
+
+    private static void TestInvalidKmfValues()
+    {
+        string[] invalid = { "5", "-1", "4.5", "abc", "", "   ", "NaN", "Infinity", "-Infinity", "1e100", "1,0" };
+        int idx = 0;
+        foreach (string value in invalid)
+        {
+            idx++;
+            string dir = NewCase("invalid_" + idx);
+            var c = Child("bad", "旧名称", parameters: Arr(KmfEntry(value)));
+            byte[] input = RootBytes(Parent("p", Arr(c)));
+            var ex = AssertFailClosed(dir, input, "校验目标 KMFX");
+            AssertTrue(ex.ObjectPath != null && ex.ObjectPath.Contains("subModels[0]", StringComparison.Ordinal), "invalid object path");
+            AssertEqual("bad", ex.ObjectId, "invalid object id");
+        }
+        // JSON 数字不是字符串 value：按数据异常失败，不静默转换。
+        string dirNum = NewCase("invalid_number_json");
+        var entry = KmfEntry("4");
+        entry["value"] = 4; // JsonValue 数字
+        var badNum = Child("badnum", "旧名称", parameters: Arr(entry));
+        AssertFailClosed(dirNum, RootBytes(Parent("p", Arr(badNum))), "校验目标 KMFX", "字符串");
+    }
+
+    private static void TestDuplicates()
+    {
+        string dir1 = NewCase("duplicate_conflict");
+        var conflict = Child("c", "旧名称", parameters: Arr(KmfEntry("1.0")), ignoreParameters: Arr(KmfEntry("2.0")));
+        var ex = AssertFailClosed(dir1, RootBytes(Parent("p", Arr(conflict))), "校验目标 KMFX", "冲突");
+        AssertEqual("c", ex.ObjectId, "conflict id");
+
+        string dir2 = NewCase("duplicate_same");
+        var same = Child("c", "旧名称", parameters: Arr(KmfEntry("1")), ignoreParameters: Arr(KmfEntry("1.0")));
+        byte[] input = RootBytes(Parent("p", Arr(same)));
+        var r = ProcessBytes(dir2, "input.json", input);
+        AssertSummary(r, 2, 1, 1, 1, 0, 1, 1, 0);
+        AssertEqual(1, r.Targets[0].KmfIntegerValue, "same dup normalized");
+        AssertEqual("1", r.Targets[0].KmfRawValue, "same dup first raw");
+        AssertEqual("parameters[0].name, ignoreParameters[0].name", r.Targets[0].KmfSource, "same dup sources");
+        AssertEqual("右开门板", r.Targets[0].NewModelName, "same dup mapping");
+        AssertContains("右开门板", Encoding.UTF8.GetString(File.ReadAllBytes(r.OutputPath)), "same dup output new name");
+        AssertTrue(!Encoding.UTF8.GetString(File.ReadAllBytes(r.OutputPath)).Contains("旧名称", StringComparison.Ordinal), "old name replaced");
+
+        string dir3 = NewCase("duplicate_valid_then_invalid");
+        var mix = Child("c", "旧名称", parameters: Arr(KmfEntry("1")), ignoreParameters: Arr(KmfEntry("abc")));
+        AssertFailClosed(dir3, RootBytes(Parent("p", Arr(mix))), "校验目标 KMFX");
+    }
+
+    private static void TestStructuralAndParseFailures()
+    {
+        int n = 0;
+        void Bad(string label, byte[] bytes, string stage)
+        {
+            n++;
+            AssertFailNoOutput(NewCase("bad_" + n), bytes, stage);
+        }
+        Bad("truncated json", Encoding.UTF8.GetBytes("{"), "解析输入 JSON");
+        Bad("empty file", Array.Empty<byte>(), "解析输入 JSON");
+        Bad("invalid utf8 in string", new byte[] { 0x7B, 0x22, 0x78, 0x22, 0x3A, 0x22, 0xFF, 0x22, 0x7D }, "解析输入 JSON");
+        Bad("trailing garbage", Encoding.UTF8.GetBytes("{\"paramModel\":[]} xxx"), "解析输入 JSON");
+        Bad("root array", Encoding.UTF8.GetBytes("[1,2]"), "校验数据结构");
+        Bad("missing paramModel", Encoding.UTF8.GetBytes("{}"), "校验数据结构");
+        Bad("paramModel null", Encoding.UTF8.GetBytes("{\"paramModel\":null}"), "校验数据结构");
+        Bad("paramModel element number", Encoding.UTF8.GetBytes("{\"paramModel\":[1]}"), "校验数据结构");
+
+        var missingName = new JsonObject { ["id"] = "x" };
+        Bad("model missing modelName", JsonBytes(new JsonObject { ["paramModel"] = Arr(missingName) }), "校验数据结构");
+        var numericName = new JsonObject { ["id"] = "x", ["modelName"] = 5 };
+        Bad("modelName not string", JsonBytes(new JsonObject { ["paramModel"] = Arr(numericName) }), "校验数据结构");
+        var missingId = new JsonObject { ["modelName"] = "旧名" };
+        Bad("model missing id", JsonBytes(new JsonObject { ["paramModel"] = Arr(missingId) }), "校验数据结构");
+        var badSubs = new JsonObject { ["id"] = "x", ["modelName"] = "旧名", ["subModels"] = "oops" };
+        Bad("subModels not array", JsonBytes(new JsonObject { ["paramModel"] = Arr(badSubs) }), "校验数据结构");
+        var badParams = new JsonObject { ["id"] = "p", ["modelName"] = "父", ["prodCatId"] = 498, ["parameters"] = "oops", ["subModels"] = Arr() };
+        Bad("parameters not array for qualified parent", JsonBytes(new JsonObject { ["paramModel"] = Arr(badParams) }), "校验数据结构");
+        var nonObjectChild = new JsonObject { ["id"] = "p", ["modelName"] = "父", ["subModels"] = Arr(JsonValue.Create("not-an-object")) };
+        Bad("subModels contains nonobject", JsonBytes(new JsonObject { ["paramModel"] = Arr(nonObjectChild) }), "校验数据结构");
+    }
+
+    private static void TestFileFailures()
+    {
+        string dirMissing = NewCase("missing_input");
+        string missing = Path.Combine(dirMissing, "不存在.json");
+        ExpectProcessingException(() => DoorPostProcessor.ProcessFile(missing), "读取输入文件");
+
+        string dir = NewCase("locked_target");
+        var c = Child("c", "旧名称", parameters: Arr(KmfEntry("1")));
+        byte[] input = RootBytes(Parent("p", Arr(c)));
+        string inputPath = WriteBytes(dir, "input.json", input);
+        string output = Path.Combine(dir, "后处理-input.json");
+        byte[] sentinel = Encoding.UTF8.GetBytes("锁定的旧目标必须保持原样");
+        File.WriteAllBytes(output, sentinel);
+        ProcessingException? caught = null;
+        using (var fs = new FileStream(output, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            try { DoorPostProcessor.ProcessFile(inputPath); }
+            catch (ProcessingException ex) { caught = ex; }
+        }
+        AssertTrue(caught != null, "locked target must throw ProcessingException");
+        AssertEqual("提交输出文件", caught!.Stage, "locked failure stage");
+        AssertByteEqual(sentinel, File.ReadAllBytes(output), "locked old target preserved");
+        AssertByteEqual(input, File.ReadAllBytes(inputPath), "input preserved after commit failure");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "temp cleaned after commit failure");
+
+        // 输出路径已存在为目录时也不能破坏旧目录。
+        string dirDir = NewCase("target_is_directory");
+        string inputPath2 = WriteBytes(dirDir, "input.json", input);
+        string output2 = Path.Combine(dirDir, "后处理-input.json");
+        Directory.CreateDirectory(output2);
+        bool threw = false;
+        try { DoorPostProcessor.ProcessFile(inputPath2); } catch (ProcessingException ex) { threw = true; AssertEqual("提交输出文件", ex.Stage, "dir target stage"); }
+        AssertTrue(threw, "target-is-directory should fail");
+        AssertTrue(Directory.Exists(output2), "old directory preserved");
+        AssertEqual(1, Directory.GetFiles(dirDir).Length, "only input file plus directory; no temp residue");
+    }
+
+    private static void TestZeroMatchesAndPrefix()
+    {
+        string dir = NewCase("zero_matches");
+        var c = Child("c", "x", parameters: Arr(new JsonObject { ["name"] = "openDirection", ["value"] = "1" }));
+        byte[] input = RootBytes(Parent("p", Arr(c)));
+        string fileName = "后处理-零命中 空格#样本.json";
+        string inputPath = WriteBytes(dir, fileName, input);
+        DateTime mtimeBefore = File.GetLastWriteTimeUtc(inputPath);
+        var r = DoorPostProcessor.ProcessFile(inputPath, () => new DateTime(2026, 12, 16, 14, 10, 0, DateTimeKind.Local));
+        AssertSummary(r, 2, 1, 1, 0, 0, 0, 0, 0);
+        AssertEqual(Path.Combine(dir, "后处理-" + fileName), r.OutputPath, "prefixed filename gets another prefix");
+        AssertEqual(false, r.OverwroteExisting, "zero target new overwrite flag false");
+        AssertByteEqual(input, File.ReadAllBytes(r.OutputPath), "zero-match bytes identical");
+        AssertEqual(Sha256(input), r.OutputSha256, "zero-match output hash same");
+        AssertEqual(mtimeBefore, File.GetLastWriteTimeUtc(inputPath), "input mtime untouched");
+        var again = DoorPostProcessor.ProcessFile(inputPath);
+        AssertEqual(true, again.OverwroteExisting, "second zero-target run overwrote");
+        AssertByteEqual(input, File.ReadAllBytes(again.OutputPath), "overwrite zero match same bytes");
+    }
+
+    private static void TestAlreadyConforming()
+    {
+        string dir = NewCase("already_conforming");
+        var c = Child("c", "右开门板", ignoreParameters: Arr(KmfEntry("1.0")));
+        byte[] input = RootBytes(Parent("p", Arr(c)));
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 2, 1, 1, 1, 0, 1, 0, 1);
+        AssertEqual(false, r.Targets[0].Changed, "no change flag");
+        AssertEqual("名称已符合", r.Targets[0].Status, "already status text");
+        AssertByteEqual(input, File.ReadAllBytes(r.OutputPath), "already conforming bytes identical");
+        AssertEqual(r.InputSha256, r.OutputSha256, "already conforming hash same");
+    }
+
+    private static void TestRawBytesFidelity()
+    {
+        string json = "{\n  \"保留\": \"\\u4e2d\\u6587原样\", \"num\": 1190.0, \"paramModel\": [\n" +
+                      "    {\"id\":\"p\",\"modelName\":\"父\",\"prodCatId\":498,\"parameters\":[{\"name\":\"openDirection\",\"simpleName\":\"KMFX\",\"value\":\"1\"}], \"subModels\":[\n" +
+                      "      {\"id\":\"c\",\"modelName\":\"\\u65e7\\u540d\",\"parameters\":[{\"name\":\"KMFX\",\"value\":\"1.0\"}], \"extra\": {\"n\":1190.0}}\n" +
+                      "    ]}\n  ], \"tail\": [true, null, 1e3, -0.0]\n}";
+        byte[] payload = Encoding.UTF8.GetBytes(json);
+        byte[] input = new byte[payload.Length + 3];
+        input[0] = 0xEF; input[1] = 0xBB; input[2] = 0xBF;
+        payload.CopyTo(input, 3);
+        var plan = DoorPostProcessor.BuildPlan(input);
+        AssertEqual(1, plan.Targets.Count, "raw fixture target count");
+        var pt = plan.Targets[0];
+        AssertEqual("旧名", pt.Detail.OriginalModelName, "escaped modelName decoded");
+        string rawSpan = Encoding.UTF8.GetString(input, pt.ModelNameNode.Start, pt.ModelNameNode.End - pt.ModelNameNode.Start);
+        AssertEqual("\"\\u65e7\\u540d\"", rawSpan, "modelName original escape spelling");
+        var expected = new byte[input.Length - (pt.ModelNameNode.End - pt.ModelNameNode.Start) + Encoding.UTF8.GetByteCount("\"右开门板\"")];
+        Buffer.BlockCopy(input, 0, expected, 0, pt.ModelNameNode.Start);
+        byte[] repl = Encoding.UTF8.GetBytes("\"右开门板\"");
+        Buffer.BlockCopy(repl, 0, expected, pt.ModelNameNode.Start, repl.Length);
+        int tail = input.Length - pt.ModelNameNode.End;
+        Buffer.BlockCopy(input, pt.ModelNameNode.End, expected, pt.ModelNameNode.Start + repl.Length, tail);
+        string dir = NewCase("raw_bytes_fidelity");
+        var r = ProcessBytes(dir, "input.json", input);
+        byte[] actual = File.ReadAllBytes(r.OutputPath);
+        AssertByteEqual(expected, actual, "byte-fidelity BOM/escapes/whitespace only target value changed");
+        AssertEqual(0xEF, actual[0], "BOM byte preserved"); AssertEqual(0xBB, actual[1], "BOM byte2 preserved"); AssertEqual(0xBF, actual[2], "BOM byte3 preserved");
+        string s = Encoding.UTF8.GetString(actual);
+        AssertContains("\"num\": 1190.0", s, "numeric literal spacing/scale preserved");
+        AssertContains("1e3, -0.0", s, "other numeric literals preserved");
+        AssertContains("\\u4e2d\\u6587原样", s, "unrelated unicode escape preserved");
+        AssertEqual(1, plan.Modified, "one modified");
+        AssertEqual("右开门板", r.Targets[0].NewModelName, "mapped Chinese name");
+    }
+
+    private static void TestReportFormatter()
+    {
+        string dir = NewCase("report_formatter");
+        var c = Child("c", "旧名称", parameters: Arr(KmfEntry("1.0")));
+        byte[] input = RootBytes(Parent("p", Arr(c)));
+        var r = ProcessBytes(dir, "input.json", input, () => new DateTime(2026, 12, 16, 14, 20, 30, DateTimeKind.Local));
+        string text = ReportTextFormatter.ToText(r);
+        foreach (string needle in new[] { "处理报告 — 成功", r.InputPath, r.OutputPath, r.CompletedAtText, "覆盖已有目标：否", "结果状态：处理成功", "输入 SHA-256：" + r.InputSha256, "输出 SHA-256：" + r.OutputSha256, "主树扫描模型数：2", "合格父模型数：1", "合格父模型的直接子模型数：1", "命中 KMFX 的直接子模型数：1", "因 modelName 含“中间件”被排除数：0", "最终目标模型数：1", "实际修改 modelName 数：1", "名称已符合、无需修改数：0", "旧名称 → 新 modelName：右开门板", "（无）" })
+            AssertContains(needle, text, "formatter includes");
+    }
+}

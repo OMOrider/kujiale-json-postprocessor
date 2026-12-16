@@ -1,0 +1,28 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+TestResults/
+coverage/
+*.trx
+
+# Local publish / packaging output (publish binaries via GitHub Releases)
+/release/
+/publish/
+/artifacts/
+
+# Private/local validation data - never commit real plan data, screenshots or logs
+/验收记录/
+/参考输出/
+/历史版本/
+/.tools/
+*.private.*
+
+# Local environment
+.env
+.env.*
+*.local

@@ -1,0 +1,134 @@
+using System.Globalization;
+using System.Text;
+
+namespace DoorPostProcess.Core;
+
+/// <summary>带阶段、对象定位和中文业务信息的可预期失败。失败即停止，不携带部分提交结果。</summary>
+public sealed class ProcessingException : Exception
+{
+    public ProcessingException(string stage, string message, string? objectPath = null, string? objectId = null,
+        string? filePath = null, Exception? innerException = null) : base(message, innerException)
+    {
+        Stage = stage;
+        ObjectPath = objectPath;
+        ObjectId = objectId;
+        FilePath = filePath;
+    }
+
+    public string Stage { get; }
+    public string? ObjectPath { get; }
+    public string? ObjectId { get; }
+    public string? FilePath { get; }
+}
+
+public sealed class ReportSummary
+{
+    public int ScannedModels { get; init; }
+    public int QualifiedParents { get; init; }
+    public int DirectChildren { get; init; }
+    public int MatchedCandidates { get; init; }
+    public int ExcludedMiddle { get; init; }
+    public int FinalTargets { get; init; }
+    public int Modified { get; init; }
+    public int AlreadyConforming { get; init; }
+}
+
+public sealed class TargetDetail
+{
+    public int Sequence { get; init; }
+    public string ParentPath { get; init; } = "";
+    public string ParentName { get; init; } = "";
+    public string ParentId { get; init; } = "";
+    public string ChildPath { get; init; } = "";
+    public string ChildName { get; init; } = "";
+    public string ChildId { get; init; } = "";
+    public string KmfRawValue { get; init; } = "";
+    public string KmfSource { get; init; } = "";
+    public int KmfIntegerValue { get; init; }
+    public string OriginalModelName { get; init; } = "";
+    public string NewModelName { get; init; } = "";
+    public string Status { get; init; } = "";
+    public bool Changed { get; init; }
+}
+
+public sealed class ExcludedDetail
+{
+    public int Sequence { get; init; }
+    public string ParentPath { get; init; } = "";
+    public string ParentName { get; init; } = "";
+    public string ParentId { get; init; } = "";
+    public string ChildPath { get; init; } = "";
+    public string ChildName { get; init; } = "";
+    public string ChildId { get; init; } = "";
+    public string Reason { get; init; } = "";
+}
+
+public sealed class ProcessingResult
+{
+    public string InputPath { get; init; } = "";
+    public string OutputPath { get; init; } = "";
+    public DateTime CompletedAt { get; init; }
+    public bool OverwroteExisting { get; init; }
+    public ReportSummary Summary { get; init; } = new();
+    public IReadOnlyList<TargetDetail> Targets { get; init; } = Array.Empty<TargetDetail>();
+    public IReadOnlyList<ExcludedDetail> Excluded { get; init; } = Array.Empty<ExcludedDetail>();
+    public string InputSha256 { get; init; } = "";
+    public string OutputSha256 { get; init; } = "";
+
+    public string CompletedAtText => CompletedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+}
+
+/// <summary>报告纯文本副本，供界面“复制报告”使用。</summary>
+public static class ReportTextFormatter
+{
+    public static string ToText(ProcessingResult r)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("处理报告 — 成功");
+        sb.AppendLine("输入文件：" + r.InputPath);
+        sb.AppendLine("输出文件：" + r.OutputPath);
+        sb.AppendLine("处理完成时间：" + r.CompletedAtText);
+        sb.AppendLine("覆盖已有目标：" + (r.OverwroteExisting ? "是" : "否"));
+        sb.AppendLine("结果状态：处理成功");
+        sb.AppendLine("输入 SHA-256：" + r.InputSha256);
+        sb.AppendLine("输出 SHA-256：" + r.OutputSha256);
+        sb.AppendLine();
+        sb.AppendLine("【动态汇总】");
+        sb.AppendLine("主树扫描模型数：" + r.Summary.ScannedModels);
+        sb.AppendLine("合格父模型数：" + r.Summary.QualifiedParents);
+        sb.AppendLine("合格父模型的直接子模型数：" + r.Summary.DirectChildren);
+        sb.AppendLine("命中 KMFX 的直接子模型数：" + r.Summary.MatchedCandidates);
+        sb.AppendLine("因 modelName 含“中间件”被排除数：" + r.Summary.ExcludedMiddle);
+        sb.AppendLine("最终目标模型数：" + r.Summary.FinalTargets);
+        sb.AppendLine("实际修改 modelName 数：" + r.Summary.Modified);
+        sb.AppendLine("名称已符合、无需修改数：" + r.Summary.AlreadyConforming);
+        sb.AppendLine();
+        sb.AppendLine("【目标明细】");
+        if (r.Targets.Count == 0)
+        {
+            sb.AppendLine("（无最终目标）");
+        }
+        foreach (var t in r.Targets)
+        {
+            sb.Append(t.Sequence).Append(". ").Append(t.Status).Append(" | 父模型：").Append(t.ParentName)
+                .Append(" | ").Append(t.ParentPath).Append(" | id=").Append(t.ParentId).AppendLine();
+            sb.Append("   子部件：").Append(t.ChildName).Append(" | ").Append(t.ChildPath)
+                .Append(" | id=").Append(t.ChildId).AppendLine();
+            sb.Append("   KMFX 原值：").Append(t.KmfRawValue).Append("；整数值：").Append(t.KmfIntegerValue)
+                .Append("；来源：").Append(t.KmfSource).AppendLine();
+            sb.Append("   原 modelName：").Append(t.OriginalModelName).Append(" → 新 modelName：").Append(t.NewModelName).AppendLine();
+        }
+        sb.AppendLine();
+        sb.AppendLine("【排除项】");
+        if (r.Excluded.Count == 0)
+        {
+            sb.AppendLine("（无）");
+        }
+        foreach (var e in r.Excluded)
+        {
+            sb.Append(e.Sequence).Append(". ").Append(e.ChildName).Append(" | ").Append(e.ChildPath)
+                .Append(" | id=").Append(e.ChildId).Append(" | 原因：").Append(e.Reason).AppendLine();
+        }
+        return sb.ToString();
+    }
+}
