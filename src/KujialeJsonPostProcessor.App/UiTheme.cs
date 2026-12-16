@@ -62,6 +62,18 @@ internal static class UiTheme
         return b;
     }
 
+    /// <summary>主操作按钮的禁用状态使用明确的灰底/灰字，而不仅是禁止点击。</summary>
+    public static void SetPrimaryAvailable(Button button, bool enabled)
+    {
+        var disabledBack = Color.FromArgb(224, 231, 238);
+        button.BackColor = enabled ? Accent : disabledBack;
+        button.ForeColor = enabled ? Color.White : Muted;
+        button.FlatAppearance.BorderColor = enabled ? Accent : Border;
+        button.FlatAppearance.MouseOverBackColor = enabled ? AccentHover : disabledBack;
+        button.FlatAppearance.MouseDownBackColor = enabled ? Color.FromArgb(16, 72, 58) : disabledBack;
+        button.Cursor = enabled ? Cursors.Hand : Cursors.Default;
+    }
+
     public static Label TextLabel(string text, Font? font = null, Color? color = null, int marginBottom = 0)
     {
         var l = new Label

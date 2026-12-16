@@ -49,6 +49,8 @@ public sealed class TargetDetail
     public string NewModelName { get; init; } = "";
     public string Status { get; init; } = "";
     public bool Changed { get; init; }
+    /// <summary>筛选阶段面向用户的计划状态；不改写 ProcessingResult 中已提交后的 Status。</summary>
+    public string PendingStatus => Changed ? "待改名" : "名称已符合";
 }
 
 public sealed class ExcludedDetail
@@ -76,6 +78,20 @@ public sealed class ProcessingResult
     public string OutputSha256 { get; init; } = "";
 
     public string CompletedAtText => CompletedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+}
+
+/// <summary>第一步“筛选门板”的只读分析结果：只读取输入、展示目标与计划新名，不写任何文件。</summary>
+public sealed class ScreeningResult
+{
+    public string InputPath { get; init; } = "";
+    public string OutputPath { get; init; } = "";
+    public DateTime ScreenedAt { get; init; }
+    public ReportSummary Summary { get; init; } = new();
+    /// <summary>复用 TargetDetail；显示筛选状态请使用 PendingStatus（待改名 / 名称已符合）。</summary>
+    public IReadOnlyList<TargetDetail> Targets { get; init; } = Array.Empty<TargetDetail>();
+    public IReadOnlyList<ExcludedDetail> Excluded { get; init; } = Array.Empty<ExcludedDetail>();
+    public string InputSha256 { get; init; } = "";
+    public string ScreenedAtText => ScreenedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 }
 
 /// <summary>报告纯文本副本，供界面“复制报告”使用。</summary>
@@ -117,6 +133,56 @@ public static class ReportTextFormatter
             sb.Append("   KMFX 原值：").Append(t.KmfRawValue).Append("；整数值：").Append(t.KmfIntegerValue)
                 .Append("；来源：").Append(t.KmfSource).AppendLine();
             sb.Append("   原 modelName：").Append(t.OriginalModelName).Append(" → 新 modelName：").Append(t.NewModelName).AppendLine();
+        }
+        sb.AppendLine();
+        sb.AppendLine("【排除项】");
+        if (r.Excluded.Count == 0)
+        {
+            sb.AppendLine("（无）");
+        }
+        foreach (var e in r.Excluded)
+        {
+            sb.Append(e.Sequence).Append(". ").Append(e.ChildName).Append(" | ").Append(e.ChildPath)
+                .Append(" | id=").Append(e.ChildId).Append(" | 原因：").Append(e.Reason).AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>第一步筛选预览的可复制纯文本，不表示已写文件。</summary>
+    public static string ToScreeningText(ScreeningResult r)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("筛选报告 — 待确认");
+        sb.AppendLine("输入文件：" + r.InputPath);
+        sb.AppendLine("输出文件：" + r.OutputPath);
+        sb.AppendLine("筛选完成时间：" + r.ScreenedAtText);
+        sb.AppendLine("结果状态：仅完成只读筛选，尚未写入、覆盖或修改任何文件");
+        sb.AppendLine("输入 SHA-256：" + r.InputSha256);
+        sb.AppendLine();
+        sb.AppendLine("【筛选汇总】");
+        sb.AppendLine("主树扫描模型数：" + r.Summary.ScannedModels);
+        sb.AppendLine("合格父模型数：" + r.Summary.QualifiedParents);
+        sb.AppendLine("合格父模型的直接子模型数：" + r.Summary.DirectChildren);
+        sb.AppendLine("命中 KMFX 的直接子模型数：" + r.Summary.MatchedCandidates);
+        sb.AppendLine("因 modelName 含“中间件”被排除数：" + r.Summary.ExcludedMiddle);
+        sb.AppendLine("最终目标模型数：" + r.Summary.FinalTargets);
+        sb.AppendLine("待改名数（计划）：" + r.Summary.Modified);
+        sb.AppendLine("名称已符合、无需修改数：" + r.Summary.AlreadyConforming);
+        sb.AppendLine();
+        sb.AppendLine("【筛选出的目标门板（尚未修改）】");
+        if (r.Targets.Count == 0)
+        {
+            sb.AppendLine("（无最终目标）");
+        }
+        foreach (var t in r.Targets)
+        {
+            sb.Append(t.Sequence).Append(". ").Append(t.PendingStatus).Append(" | 父模型：").Append(t.ParentName)
+                .Append(" | ").Append(t.ParentPath).Append(" | id=").Append(t.ParentId).AppendLine();
+            sb.Append("   子部件：").Append(t.ChildName).Append(" | ").Append(t.ChildPath)
+                .Append(" | id=").Append(t.ChildId).AppendLine();
+            sb.Append("   KMFX 原值：").Append(t.KmfRawValue).Append("；整数值：").Append(t.KmfIntegerValue)
+                .Append("；来源：").Append(t.KmfSource).AppendLine();
+            sb.Append("   原 modelName：").Append(t.OriginalModelName).Append(" → 计划新 modelName：").Append(t.NewModelName).AppendLine();
         }
         sb.AppendLine();
         sb.AppendLine("【排除项】");

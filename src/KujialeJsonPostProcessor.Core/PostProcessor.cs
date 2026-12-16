@@ -56,10 +56,11 @@ public static class JsonPostProcessor
     }
 
     /// <summary>
-    /// 同步处理一个输入文件：读取 → 校验/生成计划 → 内存定点改写 → 临时文件 → 回读复核 → 原子提交。
+    /// 第二步“修改门板名称”：读取 → 校验/生成计划 → 内存定点改写 → 临时文件 → 回读复核 → 原子提交。
     /// 任何异常都发生在提交前或提交失败，原有输入与旧目标不被触碰；成功提交后才返回结果。
+    /// 若提供 <paramref name="expectedInputSha256"/>（第一步筛选得到的摘要），原始字节摘要不一致时按失败停止，要求重新筛选。
     /// </summary>
-    public static ProcessingResult ProcessFile(string inputPath, Func<DateTime>? clock = null)
+    public static ProcessingResult ProcessFile(string inputPath, Func<DateTime>? clock = null, string? expectedInputSha256 = null)
     {
         if (string.IsNullOrWhiteSpace(inputPath))
             throw new ProcessingException("校验输入路径", "没有选择待处理的 JSON 文件。", filePath: inputPath);
@@ -86,6 +87,15 @@ public static class JsonPostProcessor
         catch (Exception ex) when (IsIoLike(ex))
         {
             throw new ProcessingException("读取输入文件", "无法读取输入文件：" + ex.Message, filePath: fullInput, innerException: ex);
+        }
+
+        if (expectedInputSha256 is not null)
+        {
+            string currentInputSha256 = Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant();
+            if (!string.Equals(currentInputSha256, expectedInputSha256, StringComparison.OrdinalIgnoreCase))
+                throw new ProcessingException("确认筛选结果",
+                    "筛选后输入文件已发生变化。请重新点击“筛选门板”后再修改门板名称；本次未写入任何文件。",
+                    filePath: fullInput);
         }
 
         PlannedResult plan;
@@ -136,6 +146,64 @@ public static class JsonPostProcessor
             Excluded = excluded,
             InputSha256 = Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant(),
             OutputSha256 = Convert.ToHexString(SHA256.HashData(outputBytes)).ToLowerInvariant()
+        };
+    }
+
+    /// <summary>
+    /// 第一步“筛选门板”：只读读取并应用规则，返回目标明细、排除项、计数与输入摘要。
+    /// 不改输入、不创建输出、不写临时文件；第二步必须携带本结果的 InputSha256。
+    /// </summary>
+    public static ScreeningResult ScreenFile(string inputPath, Func<DateTime>? clock = null)
+    {
+        if (string.IsNullOrWhiteSpace(inputPath))
+            throw new ProcessingException("校验输入路径", "没有选择待处理的 JSON 文件。", filePath: inputPath);
+
+        string fullInput;
+        try { fullInput = Path.GetFullPath(inputPath); }
+        catch (Exception ex) when (IsIoLike(ex))
+        {
+            throw new ProcessingException("校验输入路径", "输入文件路径无效：" + ex.Message, filePath: inputPath, innerException: ex);
+        }
+
+        string outputPath;
+        try { outputPath = BuildOutputPath(fullInput); }
+        catch (Exception ex) when (IsIoLike(ex) || ex is ArgumentException or ArgumentOutOfRangeException)
+        {
+            throw new ProcessingException("校验输出路径", "无法根据输入文件名计算输出路径：" + ex.Message, filePath: fullInput, innerException: ex);
+        }
+
+        if (string.Equals(Path.GetFullPath(fullInput), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase))
+            throw new ProcessingException("校验输出路径", "输出路径不能与输入路径相同；原文件绝不被修改。", filePath: fullInput);
+
+        byte[] original;
+        try { original = File.ReadAllBytes(fullInput); }
+        catch (Exception ex) when (IsIoLike(ex))
+        {
+            throw new ProcessingException("读取输入文件", "无法读取输入文件：" + ex.Message, filePath: fullInput, innerException: ex);
+        }
+
+        PlannedResult plan;
+        try
+        {
+            ValidateStrictUtf8(original);
+            plan = BuildPlan(original);
+        }
+        catch (ProcessingException) { throw; }
+        catch (Exception ex)
+        {
+            throw new ProcessingException("解析输入 JSON", "不是有效的 UTF-8 JSON，或文本无法解析：" + ex.Message,
+                objectPath: "$", filePath: fullInput, innerException: ex);
+        }
+
+        return new ScreeningResult
+        {
+            InputPath = fullInput,
+            OutputPath = outputPath,
+            ScreenedAt = (clock ?? (() => DateTime.Now))(),
+            Summary = MakeSummary(plan),
+            Targets = plan.Targets.Select(t => t.Detail).ToList(),
+            Excluded = plan.Excluded.Select(e => e.Detail).ToList(),
+            InputSha256 = Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant()
         };
     }
 

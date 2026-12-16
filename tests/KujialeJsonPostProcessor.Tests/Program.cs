@@ -75,6 +75,8 @@ internal static class Program
             Test("Already conforming targets: no text change, status and counts", TestAlreadyConforming);
             Test("Raw byte fidelity: BOM, whitespace, escapes, numeric literals, non-ASCII", TestRawBytesFidelity);
             Test("Report text formatter includes all run/summary/target info", TestReportFormatter);
+            Test("Screening step is read-only and previews the same targets", TestScreeningReadOnly);
+            Test("Screening token rejects changed input and allows fresh rescreening", TestScreeningChangedGuard);
         }
         finally
         {
@@ -88,9 +90,9 @@ internal static class Program
             foreach (var f in _failures) Console.Error.WriteLine(f);
             return 1;
         }
-        if (hasPrivateSample && _passed + _skipped != 20)
+        if (hasPrivateSample && _passed + _skipped != 22)
         {
-            Console.Error.WriteLine("ERROR: full private regression must execute exactly 20 tests.");
+            Console.Error.WriteLine("ERROR: full private regression must execute exactly 22 tests.");
             return 1;
         }
         return 0;
@@ -782,5 +784,85 @@ internal static class Program
         string text = ReportTextFormatter.ToText(r);
         foreach (string needle in new[] { "处理报告 — 成功", r.InputPath, r.OutputPath, r.CompletedAtText, "覆盖已有目标：否", "结果状态：处理成功", "输入 SHA-256：" + r.InputSha256, "输出 SHA-256：" + r.OutputSha256, "主树扫描模型数：2", "合格父模型数：1", "合格父模型的直接子模型数：1", "命中 KMFX 的直接子模型数：1", "因 modelName 含“中间件”被排除数：0", "最终目标模型数：1", "实际修改 modelName 数：1", "名称已符合、无需修改数：0", "旧名称 → 新 modelName：右开门板", "（无）" })
             AssertContains(needle, text, "formatter includes");
+
+        var screening = JsonPostProcessor.ScreenFile(r.InputPath, () => new DateTime(2026, 12, 16, 14, 20, 30, DateTimeKind.Local));
+        string previewText = ReportTextFormatter.ToScreeningText(screening);
+        foreach (string needle in new[] { "筛选报告 — 待确认", "仅完成只读筛选", "尚未写入", screening.InputSha256, "待改名数（计划）：1", "最终目标模型数：1", "1. 待改名", "旧名称 → 计划新 modelName：右开门板", "（无）" })
+            AssertContains(needle, previewText, "screening formatter includes");
+    }
+
+    private static void TestScreeningReadOnly()
+    {
+        string dir = NewCase("screening_readonly");
+        var changed = Child("c1", "旧名称一", parameters: Arr(KmfEntry("1.0")));
+        var conform = Child("c2", "右开门板", ignoreParameters: Arr(KmfEntry("1")));
+        var excluded = Child("c3", "中间件(门板五金组合)", ignoreParameters: Arr(KmfEntry("0")));
+        var noHit = Child("c4", "普通子件", parameters: Arr(new JsonObject { ["name"] = "openDirection", ["value"] = "1" }));
+        byte[] input = RootBytes(Parent("p", Arr(changed, conform, excluded, noHit)));
+        string inputPath = WriteBytes(dir, "sample.json", input);
+        DateTime mtimeBefore = File.GetLastWriteTimeUtc(inputPath);
+        var s = JsonPostProcessor.ScreenFile(inputPath, () => new DateTime(2026, 12, 16, 15, 5, 0, DateTimeKind.Local));
+
+        AssertEqual(5, s.Summary.ScannedModels, "screening scanned");
+        AssertEqual(1, s.Summary.QualifiedParents, "screening parents");
+        AssertEqual(4, s.Summary.DirectChildren, "screening direct children");
+        AssertEqual(3, s.Summary.MatchedCandidates, "screening matched");
+        AssertEqual(1, s.Summary.ExcludedMiddle, "screening excluded");
+        AssertEqual(2, s.Summary.FinalTargets, "screening final targets");
+        AssertEqual(1, s.Summary.Modified, "screening planned modified");
+        AssertEqual(1, s.Summary.AlreadyConforming, "screening already conforming");
+        AssertEqual(2, s.Targets.Count, "screening targets detail");
+        AssertEqual(1, s.Excluded.Count, "screening excluded detail");
+        AssertEqual("待改名", s.Targets[0].PendingStatus, "preview pending status");
+        AssertEqual("名称已符合", s.Targets[1].PendingStatus, "preview conformed status");
+        AssertEqual("右开门板", s.Targets[0].NewModelName, "preview planned name");
+        AssertEqual(Sha256(input), s.InputSha256, "screening input hash");
+        AssertEqual("2026-12-16 15:05:00", s.ScreenedAtText, "screening time text");
+        AssertTrue(!File.Exists(s.OutputPath), "screening creates no output");
+        AssertEqual(1, Directory.GetFiles(dir).Length, "screening leaves only input, no temp");
+        AssertByteEqual(input, File.ReadAllBytes(inputPath), "screening leaves input bytes");
+        AssertEqual(mtimeBefore, File.GetLastWriteTimeUtc(inputPath), "screening leaves input mtime");
+
+        var r = JsonPostProcessor.ProcessFile(inputPath, expectedInputSha256: s.InputSha256);
+        AssertSummary(r, 5, 1, 4, 3, 1, 2, 1, 1);
+        AssertEqual(Sha256(input), r.InputSha256, "confirmed input hash same");
+        AssertEqual("右开门板", r.Targets[0].NewModelName, "confirmed output new name");
+        AssertContains("\"右开门板\"", Encoding.UTF8.GetString(File.ReadAllBytes(r.OutputPath)), "confirmed output written");
+
+        string invalid = NewCase("screening_invalid_readonly");
+        byte[] bad = Encoding.UTF8.GetBytes("{");
+        string badPath = WriteBytes(invalid, "bad.json", bad);
+        ExpectProcessingException(() => JsonPostProcessor.ScreenFile(badPath), "解析输入 JSON");
+        AssertEqual(1, Directory.GetFiles(invalid).Length, "invalid screening writes nothing");
+    }
+
+    private static void TestScreeningChangedGuard()
+    {
+        string dir = NewCase("screening_changed_guard");
+        var c = Child("c", "旧名称", parameters: Arr(KmfEntry("1.0")));
+        byte[] original = RootBytes(Parent("p", Arr(c)));
+        string inputPath = WriteBytes(dir, "input.json", original);
+        var screening = JsonPostProcessor.ScreenFile(inputPath);
+        AssertTrue(!File.Exists(screening.OutputPath), "preview no target yet");
+        byte[] sentinel = Encoding.UTF8.GetBytes("旧目标哨兵-筛选后输入必须重筛");
+        File.WriteAllBytes(screening.OutputPath, sentinel);
+
+        byte[] changed = new byte[original.Length + 1];
+        Buffer.BlockCopy(original, 0, changed, 0, original.Length);
+        changed[^1] = (byte)'\n';
+        File.WriteAllBytes(inputPath, changed);
+        var ex = ExpectProcessingException(() => JsonPostProcessor.ProcessFile(inputPath, expectedInputSha256: screening.InputSha256), "确认筛选结果", "已发生变化");
+        AssertEqual("确认筛选结果", ex.Stage, "stale token stage");
+        AssertByteEqual(sentinel, File.ReadAllBytes(screening.OutputPath), "stale token preserves old target");
+        AssertByteEqual(changed, File.ReadAllBytes(inputPath), "stale token preserves current input");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "stale token leaves no temp residue");
+
+        var fresh = JsonPostProcessor.ScreenFile(inputPath);
+        AssertTrue(fresh.InputSha256 != screening.InputSha256, "rescreen computes new hash");
+        AssertEqual(1, fresh.Summary.Modified, "fresh screening still sees target");
+        var r = JsonPostProcessor.ProcessFile(inputPath, expectedInputSha256: fresh.InputSha256);
+        AssertEqual(true, r.OverwroteExisting, "fresh confirmation overwrites old target");
+        AssertEqual("右开门板", r.Targets[0].NewModelName, "fresh confirmation maps target");
+        AssertTrue(File.ReadAllBytes(r.OutputPath).Length > sentinel.Length, "fresh confirmation writes output");
     }
 }

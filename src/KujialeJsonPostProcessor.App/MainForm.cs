@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using KujialeJsonPostProcessor.Core;
@@ -10,7 +9,8 @@ public sealed class MainForm : Form
     private readonly TextBox _inputBox;
     private readonly TextBox _outputBox;
     private readonly Button _selectButton;
-    private readonly Button _startButton;
+    private readonly Button _screenButton;
+    private readonly Button _renameButton;
     private readonly Button _exitButton;
     private readonly Label _hintLabel;
     private readonly Panel _statusPanel;
@@ -21,7 +21,11 @@ public sealed class MainForm : Form
 
     private string? _inputPath;
     private string? _outputPath;
+    private ScreeningResult? _screening;
     private bool _busy;
+
+    private enum BusyAction { None, Screening, Modifying }
+    private BusyAction _busyAction = BusyAction.None;
 
     public MainForm()
     {
@@ -68,7 +72,7 @@ public sealed class MainForm : Form
         var subtitle = new Label
         {
             AutoSize = true,
-            Text = "按 KMFX 开门方向生成同目录后处理副本 · 原文件不改动",
+            Text = "拖入或选择 JSON → ① 筛选门板 → ② 修改门板名称 · 原文件不改动",
             Font = UiTheme.Ui(9.5f),
             ForeColor = UiTheme.HeaderSubtle,
             BackColor = Color.Transparent,
@@ -97,11 +101,17 @@ public sealed class MainForm : Form
         content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         content.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-        var inputLabel = UiTheme.TextLabel("1. 选择待处理的 JSON 文件", UiTheme.Ui(10f, FontStyle.Bold), UiTheme.Ink, 6);
+        var inputLabel = UiTheme.TextLabel("1. 选择或拖入待处理的 JSON 文件", UiTheme.Ui(10f, FontStyle.Bold), UiTheme.Ink, 6);
         content.Controls.Add(inputLabel, 0, 0);
 
         _inputBox = CreatePathBox("输入文件路径");
         _inputBox.Name = "txtInputPath";
+        _inputBox.PlaceholderText = "可直接把 .json 文件拖到此栏，或点击右侧“选择文件…”";
+        _inputBox.AccessibleDescription = "可直接把 .json 文件拖到此栏；只读，可拖动选择文本并按 Ctrl+C 复制";
+        _inputBox.AllowDrop = true;
+        _inputBox.DragEnter += OnFileDragEnter;
+        _inputBox.DragLeave += OnFileDragLeave;
+        _inputBox.DragDrop += OnFileDragDrop;
         _selectButton = UiTheme.SecondaryButton("选择文件…");
         _selectButton.Name = "btnSelectFile";
         _selectButton.AccessibleName = "选择文件";
@@ -126,7 +136,7 @@ public sealed class MainForm : Form
         inputRow.Controls.Add(_selectButton, 1, 0);
         content.Controls.Add(inputRow, 0, 1);
 
-        var outputLabel = UiTheme.TextLabel("2. 输出副本（自动生成）", UiTheme.Ui(10f, FontStyle.Bold), UiTheme.Ink, 6);
+        var outputLabel = UiTheme.TextLabel("输出副本（修改门板名称时自动生成）", UiTheme.Ui(10f, FontStyle.Bold), UiTheme.Ink, 6);
         outputLabel.Margin = new Padding(0, 18, 0, 6);
         content.Controls.Add(outputLabel, 0, 2);
 
@@ -176,7 +186,7 @@ public sealed class MainForm : Form
         _statusLabel = new Label
         {
             AutoSize = true,
-            Text = "请选择 JSON 文件",
+            Text = "请选择或拖入 JSON 文件",
             Font = UiTheme.Ui(9.5f, FontStyle.Bold),
             ForeColor = UiTheme.Ink,
             BackColor = Color.Transparent,
@@ -204,29 +214,38 @@ public sealed class MainForm : Form
         var footerLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            ColumnCount = 4,
             RowCount = 1,
             Padding = new Padding(26, 8, 26, 16),
             BackColor = Color.Transparent,
             Margin = Padding.Empty
         };
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-        _startButton = UiTheme.PrimaryButton("开始处理");
-        _startButton.Name = "btnStart";
-        _startButton.AccessibleName = "开始处理";
-        _startButton.Width = 136;
-        _startButton.Height = 40;
-        _startButton.Margin = new Padding(0, 0, 0, 0);
-        _startButton.Click += async (_, _) => await StartProcessingAsync();
+        _screenButton = UiTheme.PrimaryButton("筛选门板");
+        _screenButton.Name = "btnScreenDoors";
+        _screenButton.AccessibleName = "筛选门板";
+        _screenButton.Width = 128;
+        _screenButton.Height = 40;
+        _screenButton.Margin = new Padding(0, 0, 0, 0);
+        _screenButton.Click += async (_, _) => await ScreenDoorsAsync();
+
+        _renameButton = UiTheme.PrimaryButton("修改门板名称");
+        _renameButton.Name = "btnRenameDoors";
+        _renameButton.AccessibleName = "修改门板名称";
+        _renameButton.Width = 170;
+        _renameButton.Height = 40;
+        _renameButton.Margin = new Padding(8, 0, 0, 0);
+        _renameButton.Click += async (_, _) => await ModifyNamesAsync();
 
         var footerNote = new Label
         {
             AutoSize = true,
-            Text = "只修改命中子部件的 modelName；失败即停止，不产生半成品。",
+            Text = "① 筛选门板（只读预览） → ② 修改门板名称（写入副本）；失败即停止。",
             Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
             BackColor = UiTheme.Background,
@@ -241,14 +260,19 @@ public sealed class MainForm : Form
         _exitButton.Height = 40;
         _exitButton.Margin = new Padding(0, 0, 0, 0);
         _exitButton.Click += (_, _) => Close();
-        footerLayout.Controls.Add(_startButton, 0, 0);
-        footerLayout.Controls.Add(footerNote, 1, 0);
-        footerLayout.Controls.Add(_exitButton, 2, 0);
+        footerLayout.Controls.Add(_screenButton, 0, 0);
+        footerLayout.Controls.Add(_renameButton, 1, 0);
+        footerLayout.Controls.Add(footerNote, 2, 0);
+        footerLayout.Controls.Add(_exitButton, 3, 0);
         footer.Controls.Add(footerLayout);
         root.Controls.Add(footer, 0, 3);
 
         Controls.Add(root);
-        AcceptButton = _startButton;
+        AllowDrop = true;
+        DragEnter += OnFileDragEnter;
+        DragLeave += OnFileDragLeave;
+        DragDrop += OnFileDragDrop;
+        AcceptButton = _screenButton;
         CancelButton = _exitButton;
         Shown += (_, _) => _selectButton.Focus();
         FormClosing += OnFormClosing;
@@ -278,6 +302,60 @@ public sealed class MainForm : Form
             if (!_progressBar.Visible)
                 SetStatus("正在处理，完成当前操作后才能退出。", UiTheme.Warning, UiTheme.WarningBg);
         }
+    }
+
+    private void OnFileDragEnter(object? sender, DragEventArgs e)
+    {
+        if (_busy || e.Data?.GetDataPresent(DataFormats.FileDrop) != true)
+        {
+            e.Effect = DragDropEffects.None;
+            return;
+        }
+        e.Effect = DragDropEffects.Copy;
+        _inputBox.BackColor = UiTheme.InfoBg;
+    }
+
+    private void OnFileDragLeave(object? sender, EventArgs e)
+    {
+        _inputBox.BackColor = UiTheme.Surface;
+    }
+
+    private void OnFileDragDrop(object? sender, DragEventArgs e)
+    {
+        _inputBox.BackColor = UiTheme.Surface;
+        if (_busy)
+        {
+            e.Effect = DragDropEffects.None;
+            return;
+        }
+        string[]? files = e.Data?.GetData(DataFormats.FileDrop) as string[];
+        if (files is null || files.Length == 0)
+        {
+            e.Effect = DragDropEffects.None;
+            SetStatus("未检测到可读取的文件。请拖入一个 .json 文件；当前选择未改变。", UiTheme.Warning, UiTheme.WarningBg);
+            return;
+        }
+        if (files.Length != 1)
+        {
+            e.Effect = DragDropEffects.None;
+            SetStatus("一次只能拖入一个 JSON 文件；当前选择未改变。", UiTheme.Warning, UiTheme.WarningBg);
+            return;
+        }
+        string file = files[0];
+        if (!File.Exists(file))
+        {
+            e.Effect = DragDropEffects.None;
+            SetStatus("拖入的项目不是存在的文件（不接受文件夹）。请拖入一个 .json 文件；当前选择未改变。", UiTheme.Warning, UiTheme.WarningBg);
+            return;
+        }
+        if (!string.Equals(Path.GetExtension(file), ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            e.Effect = DragDropEffects.None;
+            SetStatus("仅支持拖入 .json 文件；当前选择未改变。", UiTheme.Warning, UiTheme.WarningBg);
+            return;
+        }
+        e.Effect = DragDropEffects.Copy;
+        SelectFile(file);
     }
 
     private void ChooseFile()
@@ -313,7 +391,11 @@ public sealed class MainForm : Form
         try
         {
             string full = Path.GetFullPath(path);
+            if (!File.Exists(full)) throw new FileNotFoundException("文件不存在。");
+            if (!string.Equals(Path.GetExtension(full), ".json", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("仅支持 .json 文件。");
             string output = JsonPostProcessor.BuildOutputPath(full);
+            _screening = null;
             _inputPath = full;
             _outputPath = output;
             _inputBox.Text = full;
@@ -321,15 +403,13 @@ public sealed class MainForm : Form
             _tips.SetToolTip(_inputBox, full);
             _tips.SetToolTip(_outputBox, output);
             RefreshOverwriteHint();
-            _statusLabel.Text = "已选择文件，可以开始处理";
-            _statusDot.ForeColor = UiTheme.Accent;
-            _statusLabel.ForeColor = UiTheme.Ink;
-            _statusPanel.BackColor = UiTheme.InfoBg;
-            _startButton.Enabled = true;
-            _startButton.Focus();
+            UpdateInteractiveState();
+            SetStatus("已载入文件：请先点击“筛选门板”查看目标门板。", UiTheme.Accent, UiTheme.InfoBg);
+            _screenButton.Focus();
         }
         catch (Exception ex)
         {
+            _screening = null;
             _inputPath = null;
             _outputPath = null;
             _inputBox.Text = string.Empty;
@@ -337,6 +417,7 @@ public sealed class MainForm : Form
             _tips.SetToolTip(_inputBox, string.Empty);
             _tips.SetToolTip(_outputBox, string.Empty);
             RefreshOverwriteHint();
+            UpdateInteractiveState();
             SetStatus("无法使用所选路径：" + ex.Message, UiTheme.Error, UiTheme.ErrorBg);
         }
     }
@@ -354,7 +435,7 @@ public sealed class MainForm : Form
         _hintLabel.Visible = true;
         if (exists)
         {
-            _hintLabel.Text = "⚠ 目标文件已存在：处理成功后覆盖。";
+            _hintLabel.Text = "⚠ 目标文件已存在：修改成功后覆盖。";
             _hintLabel.ForeColor = UiTheme.Warning;
             _hintLabel.BackColor = UiTheme.WarningBg;
         }
@@ -374,24 +455,21 @@ public sealed class MainForm : Form
         _statusPanel.BackColor = background;
     }
 
-    private async Task StartProcessingAsync()
+    private async Task ScreenDoorsAsync()
     {
         if (_busy || string.IsNullOrEmpty(_inputPath)) return;
         string inputPath = _inputPath;
+        _screening = null;
         _busy = true;
-        _selectButton.Enabled = false;
-        _exitButton.Enabled = false;
-        _startButton.Enabled = false;
-        _startButton.Text = "处理中…";
-        _progressBar.Visible = true;
-        SetStatus("正在校验并生成副本…", UiTheme.Accent, UiTheme.InfoBg);
+        _busyAction = BusyAction.Screening;
+        UpdateInteractiveState();
+        SetStatus("正在筛选门板（只读，不写入文件）…", UiTheme.Accent, UiTheme.InfoBg);
 
-        ProcessingResult? result = null;
+        ScreeningResult? screening = null;
         ProcessingException? error = null;
-        var stopwatch = Stopwatch.StartNew();
         try
         {
-            result = await Task.Run(() => JsonPostProcessor.ProcessFile(inputPath));
+            screening = await Task.Run(() => JsonPostProcessor.ScreenFile(inputPath));
         }
         catch (ProcessingException ex)
         {
@@ -399,15 +477,97 @@ public sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            error = new ProcessingException("程序异常", "发生未预期错误，处理已停止，未修改任何文件。\r\n" + ex.Message,
+            error = new ProcessingException("程序异常", "发生未预期错误，筛选已停止，未写入任何文件。\r\n" + ex.Message,
                 filePath: inputPath, innerException: ex);
         }
 
-        _progressBar.Visible = false;
+        if (screening is not null)
+        {
+            _screening = screening;
+            SetStatus("筛选完成：正在显示筛选报告（尚未写入文件）。", UiTheme.Accent, UiTheme.InfoBg);
+            try
+            {
+                using var preview = new ScreeningReportForm(screening);
+                preview.ShowDialog(this);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "筛选已完成，但筛选报告窗口显示异常：\r\n" + ex.Message,
+                    "筛选报告显示异常", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                _busy = false;
+                _busyAction = BusyAction.None;
+                UpdateInteractiveState();
+                if (ReferenceEquals(_screening, screening))
+                    SetStatus("筛选完成：" + screening.Summary.FinalTargets + " 个目标门板（待改名 " + screening.Summary.Modified +
+                        "，名称已符合 " + screening.Summary.AlreadyConforming + "）。核对预览后请点击“修改门板名称”。",
+                        UiTheme.Accent, UiTheme.InfoBg);
+                _renameButton.Focus();
+            }
+        }
+        else
+        {
+            ProcessingException failure = error ?? new ProcessingException("程序异常", "发生未预期错误，筛选已停止，未写入任何文件。", filePath: inputPath);
+            _screening = null;
+            SetStatus("筛选已停止", UiTheme.Error, UiTheme.ErrorBg);
+            try
+            {
+                using var dialog = new ErrorDialog(failure, inputPath, _outputPath);
+                dialog.ShowDialog(this);
+            }
+            finally
+            {
+                _busy = false;
+                _busyAction = BusyAction.None;
+                UpdateInteractiveState();
+                RefreshOverwriteHint();
+                SetStatus("筛选已停止：未写入任何文件。可检查文件后重新筛选。", UiTheme.Ink, UiTheme.InfoBg);
+                _screenButton.Focus();
+            }
+        }
+    }
+
+    private async Task ModifyNamesAsync()
+    {
+        if (_busy || string.IsNullOrEmpty(_inputPath) || _screening is null) return;
+        ScreeningResult screening = _screening;
+        if (!string.Equals(screening.InputPath, _inputPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _screening = null;
+            UpdateInteractiveState();
+            SetStatus("筛选结果与当前文件不匹配，请重新点击“筛选门板”。", UiTheme.Warning, UiTheme.WarningBg);
+            return;
+        }
+
+        string inputPath = _inputPath;
+        _busy = true;
+        _busyAction = BusyAction.Modifying;
+        UpdateInteractiveState();
+        SetStatus("正在修改门板名称并生成后处理副本…", UiTheme.Accent, UiTheme.InfoBg);
+
+        ProcessingResult? result = null;
+        ProcessingException? error = null;
+        try
+        {
+            result = await Task.Run(() => JsonPostProcessor.ProcessFile(inputPath, expectedInputSha256: screening.InputSha256));
+        }
+        catch (ProcessingException ex)
+        {
+            error = ex;
+        }
+        catch (Exception ex)
+        {
+            error = new ProcessingException("程序异常", "发生未预期错误，修改已停止，未修改任何文件。\r\n" + ex.Message,
+                filePath: inputPath, innerException: ex);
+        }
+
         if (result is not null)
         {
+            _screening = null;
             RefreshOverwriteHint();
-            SetStatus("处理成功：副本已提交，正在显示处理报告。", UiTheme.Success, UiTheme.SuccessBg);
+            SetStatus("修改成功：副本已提交，正在显示处理报告。", UiTheme.Success, UiTheme.SuccessBg);
             try
             {
                 using var report = new ReportForm(result);
@@ -421,15 +581,17 @@ public sealed class MainForm : Form
             finally
             {
                 _busy = false;
+                _busyAction = BusyAction.None;
                 UpdateInteractiveState();
-                SetStatus("就绪，可继续处理或选择其他文件。", UiTheme.Success, UiTheme.InfoBg);
-                _startButton.Focus();
+                SetStatus("就绪：可重新筛选并继续处理，或选择其他文件。", UiTheme.Success, UiTheme.InfoBg);
+                _screenButton.Focus();
             }
         }
         else
         {
-            ProcessingException failure = error ?? new ProcessingException("程序异常", "发生未预期错误，处理已停止，未修改任何文件。", filePath: inputPath);
-            SetStatus("处理已停止", UiTheme.Error, UiTheme.ErrorBg);
+            _screening = null;
+            ProcessingException failure = error ?? new ProcessingException("程序异常", "发生未预期错误，修改已停止，未修改任何文件。", filePath: inputPath);
+            SetStatus("修改已停止", UiTheme.Error, UiTheme.ErrorBg);
             try
             {
                 using var dialog = new ErrorDialog(failure, inputPath, _outputPath);
@@ -438,20 +600,29 @@ public sealed class MainForm : Form
             finally
             {
                 _busy = false;
+                _busyAction = BusyAction.None;
                 UpdateInteractiveState();
                 RefreshOverwriteHint();
-                SetStatus("就绪：上次处理已停止，可重新选择文件后再次处理。", UiTheme.Ink, UiTheme.InfoBg);
+                SetStatus("修改已停止：筛选结果已清除，请重新点击“筛选门板”后再试。", UiTheme.Ink, UiTheme.InfoBg);
+                _screenButton.Focus();
             }
         }
-        stopwatch.Stop();
     }
 
     private void UpdateInteractiveState()
     {
+        bool hasFile = !string.IsNullOrEmpty(_inputPath);
         _selectButton.Enabled = !_busy;
         _exitButton.Enabled = !_busy;
-        _startButton.Enabled = !_busy && !string.IsNullOrEmpty(_inputPath);
-        _startButton.Text = _busy ? "处理中…" : "开始处理";
+        bool screenEnabled = !_busy && hasFile;
+        bool renameEnabled = !_busy && hasFile && _screening is not null;
+        _screenButton.Enabled = screenEnabled;
+        _renameButton.Enabled = renameEnabled;
+        UiTheme.SetPrimaryAvailable(_screenButton, screenEnabled);
+        UiTheme.SetPrimaryAvailable(_renameButton, renameEnabled);
+        _screenButton.Text = _busy && _busyAction == BusyAction.Screening ? "筛选中…" : "筛选门板";
+        _renameButton.Text = _busy && _busyAction == BusyAction.Modifying ? "修改中…" : "修改门板名称";
         _progressBar.Visible = _busy;
+        AcceptButton = _renameButton.Enabled ? _renameButton : _screenButton.Enabled ? _screenButton : null;
     }
 }
