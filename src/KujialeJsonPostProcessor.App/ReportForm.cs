@@ -6,13 +6,13 @@ namespace KujialeJsonPostProcessor.App;
 
 public sealed class ReportForm : Form
 {
-    private readonly ProcessingResult _result;
+    private readonly PreparedModification _result;
     private readonly Button _copyButton;
 
-    public ReportForm(ProcessingResult result)
+    public ReportForm(PreparedModification result)
     {
         _result = result;
-        Text = "处理报告 — 成功";
+        Text = "修改报告 — 已完成，尚未导出";
         Icon = SystemIcons.Application;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -48,7 +48,7 @@ public sealed class ReportForm : Form
         var title = new Label
         {
             AutoSize = true,
-            Text = "✓ 处理成功",
+            Text = "✓ 修改完成（尚未导出）",
             Font = UiTheme.Ui(18f, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
@@ -57,7 +57,7 @@ public sealed class ReportForm : Form
         var subtitle = new Label
         {
             AutoSize = true,
-            Text = "后处理副本已完整写入并提交；原输入文件未被修改。",
+            Text = "门板名称已在内存中修改并复核；尚未写入磁盘。请点击“退出”，再导出后处理文件。",
             Font = UiTheme.Ui(9.5f),
             ForeColor = Color.FromArgb(207, 235, 221),
             BackColor = Color.Transparent,
@@ -83,9 +83,9 @@ public sealed class ReportForm : Form
         for (int i = 0; i < 4; i++) info.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         AddInfoRow(info, 0, "输入文件：", MakeInfoTextBox(result.InputPath, "报告输入路径"));
-        AddInfoRow(info, 1, "输出文件：", MakeInfoTextBox(result.OutputPath, "报告输出路径"));
-        AddInfoRow(info, 2, "处理完成时间：", MakeInfoLabel(result.CompletedAtText + "        覆盖已有目标：" + (result.OverwroteExisting ? "是" : "否"), UiTheme.Ink));
-        AddInfoRow(info, 3, "结果状态：", MakeInfoLabel("处理成功（副本已提交，原输入文件未被修改）", UiTheme.Success, bold: true));
+        AddInfoRow(info, 1, "默认导出位置：", MakeInfoTextBox(result.DefaultOutputPath, "修改报告默认导出路径"));
+        AddInfoRow(info, 2, "修改完成时间：", MakeInfoLabel(result.PreparedAtText + "        已写入文件：否", UiTheme.Ink));
+        AddInfoRow(info, 3, "结果状态：", MakeInfoLabel("修改完成（待导出，尚未写入磁盘；原输入文件未被修改）", UiTheme.Success, bold: true));
         infoPanel.Controls.Add(info);
         root.Controls.Add(infoPanel, 0, 1);
 
@@ -99,7 +99,7 @@ public sealed class ReportForm : Form
             Font = UiTheme.Ui(9.5f, FontStyle.Bold),
             Padding = new Point(18, 7),
             Margin = new Padding(20, 0, 20, 0),
-            AccessibleName = "报告明细页签"
+            AccessibleName = "修改报告明细页签"
         };
         tabs.TabPages.Add(BuildTargetsTab(result));
         tabs.TabPages.Add(BuildExcludedTab(result));
@@ -131,7 +131,7 @@ public sealed class ReportForm : Form
         {
             try
             {
-                Clipboard.SetDataObject(ReportTextFormatter.ToText(_result), true);
+                Clipboard.SetDataObject(ReportTextFormatter.ToPreparedText(_result), true);
                 _copyButton.Text = "已复制";
                 await Task.Delay(1600);
                 if (!IsDisposed && !_copyButton.IsDisposed) _copyButton.Text = "复制报告";
@@ -145,7 +145,7 @@ public sealed class ReportForm : Form
         var footnote = new Label
         {
             AutoSize = true,
-            Text = "明细表可滚动查看；悬停单元格可查看完整内容，选中行后可按 Ctrl+C 复制。",
+            Text = "修改已完成但尚未写入磁盘；点击“退出”回主窗口，再点“导出后处理文件”。",
             Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
             BackColor = Color.Transparent,
@@ -153,9 +153,9 @@ public sealed class ReportForm : Form
             Margin = new Padding(18, 0, 10, 0)
         };
 
-        var closeButton = UiTheme.PrimaryButton("关闭");
-        closeButton.Name = "btnCloseReport";
-        closeButton.AccessibleName = "关闭报告";
+        var closeButton = UiTheme.PrimaryButton("退出");
+        closeButton.Name = "btnExitReport";
+        closeButton.AccessibleName = "退出修改报告";
         closeButton.Width = 104;
         closeButton.Height = 40;
         closeButton.Margin = new Padding(0);
@@ -274,7 +274,7 @@ public sealed class ReportForm : Form
         return outer;
     }
 
-    private static TabPage BuildTargetsTab(ProcessingResult result)
+    private static TabPage BuildTargetsTab(PreparedModification result)
     {
         var page = new TabPage("目标明细（" + result.Targets.Count + "）") { BackColor = UiTheme.Surface, Padding = new Padding(10, 8, 10, 10) };
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = UiTheme.Surface, Margin = Padding.Empty };
@@ -284,7 +284,7 @@ public sealed class ReportForm : Form
         var note = new Label
         {
             AutoSize = true,
-            Text = "按稳定遍历顺序编号。目标明细包含父/子部件身份、路径、id、KMFX 原值与整数值、原/新 modelName 和状态；表格可横向、纵向滚动。",
+            Text = "按稳定遍历顺序编号。修改已在内存中完成，尚未导出文件；下表展示目标的新 modelName 和状态。表格可横向、纵向滚动。",
             Font = UiTheme.Ui(8.8f),
             ForeColor = UiTheme.Muted,
             BackColor = UiTheme.Surface,
@@ -337,7 +337,7 @@ public sealed class ReportForm : Form
         return page;
     }
 
-    private static TabPage BuildExcludedTab(ProcessingResult result)
+    private static TabPage BuildExcludedTab(PreparedModification result)
     {
         var page = new TabPage("排除项（" + result.Excluded.Count + "）") { BackColor = UiTheme.Surface, Padding = new Padding(10, 8, 10, 10) };
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = UiTheme.Surface, Margin = Padding.Empty };

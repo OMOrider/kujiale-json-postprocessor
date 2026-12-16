@@ -4,7 +4,7 @@ using KujialeJsonPostProcessor.Core;
 
 namespace KujialeJsonPostProcessor.App;
 
-/// <summary>第一步“筛选门板”的只读预览报告：只展示筛选结果，不写任何文件。</summary>
+/// <summary>点击“修改门板名称”后的只读筛选确认报告：核对后由用户点“确认修改”，本窗不写文件。</summary>
 public sealed class ScreeningReportForm : Form
 {
     private readonly ScreeningResult _result;
@@ -13,7 +13,7 @@ public sealed class ScreeningReportForm : Form
     public ScreeningReportForm(ScreeningResult result)
     {
         _result = result;
-        Text = "筛选报告 — 待确认";
+        Text = "筛选报告 — 待确认修改";
         Icon = SystemIcons.Information;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -48,7 +48,7 @@ public sealed class ScreeningReportForm : Form
         var title = new Label
         {
             AutoSize = true,
-            Text = "① 筛选完成 — 待确认",
+            Text = "筛选报告 — 待确认修改",
             Font = UiTheme.Ui(18f, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
@@ -57,7 +57,7 @@ public sealed class ScreeningReportForm : Form
         var subtitle = new Label
         {
             AutoSize = true,
-            Text = "仅完成只读筛选，尚未写入、覆盖或修改任何文件。关闭本窗口后，请点击主窗口“修改门板名称”。",
+            Text = "以下为只读筛选结果，尚未修改或写入任何文件。核对后点击“确认修改”；点击“取消”不执行修改。",
             Font = UiTheme.Ui(9.5f),
             ForeColor = UiTheme.HeaderSubtle,
             BackColor = Color.Transparent,
@@ -82,12 +82,12 @@ public sealed class ScreeningReportForm : Form
         for (int i = 0; i < 4; i++) info.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         AddInfoRow(info, 0, "输入文件：", MakeInfoTextBox(result.InputPath, "筛选报告输入路径"));
-        AddInfoRow(info, 1, "计划输出：", MakeInfoTextBox(result.OutputPath, "筛选报告计划输出路径"));
+        AddInfoRow(info, 1, "默认导出位置：", MakeInfoTextBox(result.OutputPath, "筛选报告默认导出路径"));
         AddInfoRow(info, 2, "筛选完成时间：", MakeInfoLabel(result.ScreenedAtText + "        筛选方式：只读，不写文件", UiTheme.Ink));
         string state = result.Summary.FinalTargets == 0
-            ? "筛选完成：未找到目标门板，尚未写入文件；仍可继续修改步骤生成字节等价的副本"
+            ? "筛选完成：未找到目标门板；确认修改可生成字节等价的待导出结果，尚未修改、尚未写入文件"
             : "筛选完成：目标门板 " + result.Summary.FinalTargets + " 个，待改名 " + result.Summary.Modified +
-              " 个，名称已符合 " + result.Summary.AlreadyConforming + " 个；尚未写入文件";
+              " 个，名称已符合 " + result.Summary.AlreadyConforming + " 个；尚未修改、尚未写入文件";
         AddInfoRow(info, 3, "结果状态：", MakeInfoLabel(state, Color.FromArgb(37, 97, 148), bold: true));
         infoPanel.Controls.Add(info);
         root.Controls.Add(infoPanel, 0, 1);
@@ -110,7 +110,7 @@ public sealed class ScreeningReportForm : Form
         var footerLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            ColumnCount = 4,
             RowCount = 1,
             Padding = new Padding(24, 8, 24, 16),
             BackColor = Color.Transparent,
@@ -118,6 +118,7 @@ public sealed class ScreeningReportForm : Form
         };
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
@@ -145,7 +146,7 @@ public sealed class ScreeningReportForm : Form
         var footnote = new Label
         {
             AutoSize = true,
-            Text = "仅预览，不写文件。关闭后请点击主窗口“修改门板名称”继续生成副本。",
+            Text = "只读预览，不写文件。确认修改后仅生成待导出的内存结果（仍不落盘）。",
             Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
             BackColor = UiTheme.Background,
@@ -153,24 +154,33 @@ public sealed class ScreeningReportForm : Form
             Margin = new Padding(18, 0, 10, 0)
         };
 
-        var closeButton = UiTheme.PrimaryButton("关闭预览");
-        closeButton.Name = "btnCloseScreeningReport";
-        closeButton.AccessibleName = "关闭筛选报告";
-        closeButton.Width = 124;
-        closeButton.Height = 40;
-        closeButton.Margin = new Padding(0);
-        closeButton.DialogResult = DialogResult.OK;
+        var cancelButton = UiTheme.SecondaryButton("取消");
+        cancelButton.Name = "btnCancelModification";
+        cancelButton.AccessibleName = "取消修改";
+        cancelButton.Width = 96;
+        cancelButton.Height = 40;
+        cancelButton.Margin = new Padding(0);
+        cancelButton.DialogResult = DialogResult.Cancel;
+
+        var confirmButton = UiTheme.PrimaryButton("确认修改");
+        confirmButton.Name = "btnConfirmModification";
+        confirmButton.AccessibleName = "确认修改";
+        confirmButton.Width = 128;
+        confirmButton.Height = 40;
+        confirmButton.Margin = new Padding(8, 0, 0, 0);
+        confirmButton.DialogResult = DialogResult.OK;
 
         footerLayout.Controls.Add(_copyButton, 0, 0);
         footerLayout.Controls.Add(footnote, 1, 0);
-        footerLayout.Controls.Add(closeButton, 2, 0);
+        footerLayout.Controls.Add(cancelButton, 2, 0);
+        footerLayout.Controls.Add(confirmButton, 3, 0);
         footer.Controls.Add(footerLayout);
         root.Controls.Add(footer, 0, 4);
 
         Controls.Add(root);
-        AcceptButton = closeButton;
-        CancelButton = closeButton;
-        Shown += (_, _) => closeButton.Focus();
+        AcceptButton = confirmButton;
+        CancelButton = cancelButton;
+        Shown += (_, _) => confirmButton.Focus();
     }
 
     private static void AddInfoRow(TableLayoutPanel table, int row, string labelText, Control value)
@@ -284,7 +294,7 @@ public sealed class ScreeningReportForm : Form
         var note = new Label
         {
             AutoSize = true,
-            Text = "只读筛选结果：按稳定遍历顺序编号。新 modelName 为计划名，尚未写入；返回主窗口点击“修改门板名称”才会生成副本。",
+            Text = "只读筛选结果：按稳定遍历顺序编号。计划新 modelName 尚未修改、尚未写入；点击“确认修改”只在内存中生成并复核结果，仍不落盘。",
             Font = UiTheme.Ui(8.8f),
             ForeColor = UiTheme.Muted,
             BackColor = UiTheme.Surface,

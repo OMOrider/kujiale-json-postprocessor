@@ -1,122 +1,103 @@
 # AGENTS.md — 给后续 agent 的接手说明
 
-> 更新时间：2026-12-16　基线：v1.2.0 功能提交 `47765a3c29ee6f6cb86d175c80a6b2632ae225f2`。
-> 这是本仓库对所有 coding agent / 维护者的入口。开始修改前读完本文件，再读 `docs/05_v1.2_两阶段筛选与拖放.md` 和 `README.md`。用户新的明确要求优先于本文件；改完行为要同步文档与测试。
+> 更新时间：2026-12-16　当前版本：**v1.3.0**（v1.1 规则基线 + v1.2 拖放/筛选基线保留；v1.3.0 交互更改）。
+> 修改前读完本文件，再读 [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md)、[README.md](README.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)。用户新的明确要求优先；改完行为同步版本号、测试与文档。
 
 ## 1. 项目是什么
 
-- Windows x64 桌面工具 **酷家乐JSON后处理**；C# / .NET 8 WinForms，自包含单文件 exe，MIT License。
-- 功能：处理酷家乐对接 JSON 中的门板 `KMFX`（开门方向）→ 把命中的门板子部件 `modelName` 改为方向名称（左/右/上/下开门板/平板门）。
-- 只读原文件，在同目录写 `后处理-<原文件名>.json`；只对改变的目标 `modelName` 做原文 UTF-8 字节区间替换，保留 BOM、空白、转义、数字原写法。
-- v1.2.0 当前交互：`选择文件 或 拖入单个 .json → 筛选门板（只读预览） → 关闭预览 → 修改门板名称（写副本） → 处理报告 — 成功`。
-- 公开仓库：<https://github.com/OMOrider/kujiale-json-postprocessor>。`release/`、真实数据、私有验收资料不进 Git。
+- 公开仓库：<https://github.com/OMOrider/kujiale-json-postprocessor>，Windows x64 的 C# / .NET 8 WinForms 自包含单 exe：**酷家乐JSON后处理**，MIT License。
+- 绑定业务：主树递归合格父模型（prodCatId == 498 且主 parameters[].simpleName == "KMFX"），只看其直接 subModels；子件合并 parameters[].name == "KMFX" 与 ignoreParameters[].name == "KMFX"（ignored 不影响），先排除 modelName 含“中间件”，余下按 KMFX 0/1/2/3/4 映射左/右/上/下开门板、平板门，只改目标 modelName 的原始 UTF-8 字节区间。
+- 原输入只读；原文 patch 保留 BOM/空白/转义/数字写法。零命中正常；失败 fail-closed 不留临时；默认输出同目录“后处理-<原名>.json”，原名已带前缀仍再加一次。
+- 用户确认的 **v1.3 现行交互**：主窗口只见 “修改门板名称”“导出后处理文件” 两个操作按钮。载入后只修改可用。点修改 → 只读 ScreenFile → 自动弹“筛选报告 — 待确认修改”（取消 / 确认修改）。**确认修改不落盘**：按筛选 input SHA-256 守卫，PrepareModification 在内存生成/复核；自动弹“修改报告 — 已完成，尚未导出”（已写入文件：否）。点“退出”只关报告，回主窗导出按钮启用且聚焦。**导出是唯一写盘步骤**：SaveFileDialog 可改路径，已有目标程序 Yes/No 确认默认否，ExportPrepared 临时写入+复核+原子移动；成功后 _prepared 保留，**允许重复导出**同结果到同一/其他路径，失败也保留可重试。重新选文件或确认新修改才清旧结果。详见 docs/06。
 
-## 2. 先读哪些文档
+## 2. 必读文档/结构
 
 | 文档 | 用途 |
 |---|---|
-| [README.md](README.md) | 对外功能、构建、测试与目录 |
-| [docs/05_v1.2_两阶段筛选与拖放.md](docs/05_v1.2_两阶段筛选与拖放.md) | **当前增量（最重要）**：拖放、只读筛选、待确认、SHA-256 守卫、v1.2 验收与最终 exe 哈希 |
-| [docs/02_界面流程与原型.md](docs/02_界面流程与原型.md) | 当前 v1.2 界面状态机与线框 |
-| [docs/01_需求规格.md](docs/01_需求规格.md) | 规则/数据契约；v1.1 基线 + v1.2 增量条目 |
-| [docs/03_验收用例.md](docs/03_验收用例.md) | 验收基线；§5A 是 v1.2 新增用例 |
-| [docs/04_实现与验收记录.md](docs/04_实现与验收记录.md) | 顶部是 v1.2 摘要；§1～§8 里 16/20 计数、旧哈希是 v1.1 历史，不要当当前值 |
-
-## 3. 架构地图
+| [README.md](README.md) | 对外功能、构建/测试命令、当前 exe 哈希 |
+| [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | **当前增量（最重要）**：API、状态机、GUI 实测 |
+| [docs/02_界面流程与原型.md](docs/02_界面流程与原型.md) | 当前 v1.3 窗口/状态机/导出确认 |
+| [docs/01_需求规格.md](docs/01_需求规格.md) | 规则基线 + 顶部 v1.3 覆盖条款（下文旧段落为历史） |
+| [docs/03_验收用例.md](docs/03_验收用例.md) | §10 是 v1.3 现行 AC-V13-01..12；§5A v1.2 历史 |
+| [docs/04_实现与验收记录.md](docs/04_实现与验收记录.md) | 顶部 §10 是 v1.3；旧计数/旧 hash 为历史 |
+| [docs/05_v1.2_两阶段筛选与拖放.md](docs/05_v1.2_两阶段筛选与拖放.md) | 仅 v1.2 历史，旧按钮已废弃 |
 
 ```text
 src/KujialeJsonPostProcessor.Core/
-  PostProcessor.cs   JsonPostProcessor 规则/计划/原文 patch/临时文件+复核+原子提交/ScreenFile
-  RawJson.cs         Utf8JsonReader 严格解析并记录原始字节区间的轻量 DOM
-  Models.cs          ProcessingException、ReportSummary、TargetDetail/PendingStatus、ScreeningResult、ReportTextFormatter
+  PostProcessor.cs   JsonPostProcessor: 规则/计划/原文 patch/复核/原子写/ScreenFile/PrepareModification/ExportPrepared
+  RawJson.cs         Utf8JsonReader 严格解析并记录原始字节偏移
+  Models.cs          ProcessingException、Summary、TargetDetail、ScreeningResult、PreparedModification、Text formatters
 src/KujialeJsonPostProcessor.App/
-  Program.cs         WinForms 启动/高 DPI/未处理异常
-  MainForm.cs        拖放、按钮状态机、ScreenDoorsAsync、ModifyNamesAsync
-  ScreeningReportForm.cs  第一步蓝色待确认只读预览（8 卡/目标/排除/复制/关闭）
-  ReportForm.cs      提交成功后绿色处理报告（8 卡/目标/排除/复制）
-  ErrorDialog.cs     阻塞错误窗（阶段/原因/文件/对象）
-  UiTheme.cs         颜色、字体、DataGridView/按钮样式（禁用主按钮灰底灰字）
+  Program.cs         WinForms 启动、高 DPI、未处理异常
+  MainForm.cs        拖放/选择、两个操作按钮状态机、ModifyNamesAsync、ExportAsync
+  ScreeningReportForm.cs  只读筛选确认（取消/确认修改，蓝色待确认）
+  ReportForm.cs      “修改报告 — 已完成，尚未导出”（退出，非成功落盘）
+  ErrorDialog.cs     fail-closed 错误窗
+  UiTheme.cs         颜色/字体/按钮禁用样式
 tests/KujialeJsonPostProcessor.Tests/Program.cs
-  自写 console harness；无参通用测试，两个参数时再跑私有金标准四项
-docs/                 需求、界面、验收、实现、v1.2 增量
+  自写 console harness；无参通用 20（4 skip）；传两参跑私有完整 24
 ```
 
-Core 公共入口（在 `PostProcessor.cs`）：
-- `JsonPostProcessor.BuildOutputPath(string)` → 同目录 `后处理-` 前缀。
-- `JsonPostProcessor.TryNormalizeKmfValue(string?, out int)` / `MapModelName(int)`。
-- `JsonPostProcessor.ProcessFile(string inputPath, Func<DateTime>? clock = null, string? expectedInputSha256 = null)`：第二步写文件。
-- `JsonPostProcessor.ScreenFile(string inputPath, Func<DateTime>? clock = null)`：第一步只读返回 `ScreeningResult`，**不创建/覆盖任何文件、不写临时文件**。
-- `TargetDetail.PendingStatus`：筛选显示用计算属性（`Changed ? "待改名" : "名称已符合"`）。不要改 `Status`（`已修改/名称已符合`）的最终处理语义。
+## 3. Core 入口（现行）
 
-## 4. 不可破坏的业务不变量
+- BuildOutputPath(input) → 同目录 后处理- + 原名；TryNormalizeKmfValue / MapModelName。
+- ScreenFile(inputPath, clock=null) → ScreeningResult：只读；用于确认弹窗；不写盘。TargetDetail.PendingStatus = Changed ? “待改名” : “名称已符合”（仅预览；TargetDetail.Status 是最终“已修改/名称已符合”）。
+- **PrepareModification(inputPath, clock=null, expectedInputSha256=null) → PreparedModification**：“确认修改”的纯内存步骤。expected 不等于当前原始字节 SHA-256 → ProcessingException Stage “确认筛选结果”，message 提示筛选后输入已变化、请重新点击“修改门板名称”后再确认，未写任何文件。校验/Plan/BuildPatchedBytes/VerifyGeneratedOutput 后返回 OutputBytes/Plan/hash/size/time/summary/targets；内部字段不暴露给 UI 随意改。**不得在 Prepare 里写文件**。
+- **ExportPrepared(prepared, outputPath, clock=null) → ProcessingResult**：唯一落盘。非空路径、拒绝等于原 input 的路径（Stage 校验导出路径，message含不能与输入原文件相同）；核对内部 bytes/size/hash，再 WriteTempVerifyAndCommit。成功后 OverwroteExisting 反映存在；prepared 可重复导出、未被消费。失败旧目标保留，临时清理。
+- ProcessFile(...) 仅为旧兼容包装 = PrepareModification + ExportPrepared；**v1.3 UI 不可调用它**，它仍会立即写盘。不要为了旧测试保留 UI 旧流程。
+- ReportTextFormatter.ToPreparedText 是当前报告纯文本（“修改完成报告 — 尚未导出”，已写入磁盘：否）；ToScreeningText 标题“筛选报告 — 待确认修改”并说明确认只在内存；ToText/ToScreeningText 旧名保留兼容，不改旧 toText 语义别误用。
 
-### 4.1 匹配规则（v1.1 基线）
+## 4. 不可破坏的不变量
 
-- 只走主树：顶层 `paramModel` 及递归 `subModels`；不处理 `boolInterferenceModels`、`customAuxiliaries` 等分支。
-- 合格父模型：`prodCatId == 498` 且主 `parameters[]` 中 `simpleName == "KMFX"`（不能按 `parameters[].name == "KMFX"` 找父）。
-- 子件只看合格父模型的**直接** `subModels`，不递归孙层。子件同时看 `parameters[].name == "KMFX"` 与 `ignoreParameters[].name == "KMFX"`；不把子件 `simpleName` 或 `openDirection` 当作命中。
-- `ignored` 字段不参与命中/取值/校验（true/false/缺失/错型一律忽略它）。
-- 先按 `modelName.Contains("中间件", StringComparison.Ordinal)` 排除，再校验剩余目标（被排除项的无效 KMFX 不能让全单失败）。
-- 归一化：字符串按数值等价（`"4.0"`/`"4"` 等），只接受整数 0–4；`NaN`/无穷/小数/越界/非数值等 fail-closed。同目标多处 KMFX 合并两处，同值接受，冲突或无效报错。
-- 映射：0 左开门板、1 右开门板、2 上开门板、3 下开门板、4 平板门。只改目标 `modelName`。
-- 零目标正常成功：生成与输入字节相同的副本（可覆盖）；输入原名已带 `后处理-` 仍再加前缀（不自动去重）。
+### 4.1 业务规则（v1.1 基线）
+- 主 paramModel 树递归 subModels；不处理 boolInterferenceModels/customAuxiliaries 等。
+- 合格父：prodCatId 数值==498 且主 parameters[].simpleName=="KMFX"；不要按 name 找父。
+- 直接子件才看 parameters[].name 与 ignoreParameters[].name 等于 KMFX；不把 simpleName/openDirection 当子命中；ignored 四态都不影响命中/值校验。
+- modelName 包含“中间件”(Ordinal) 先排除，再对剩余目标校验 KMFX；排除项无效值不让整单失败。归一化接受整数0..4（“4.0”/“2e0”/“+3”/“-0.0”等），无效/冲突报错，双位置同值重复接受。固定映射不改。只改目标 modelName。
+- 不用下标/ID 固定样本；汇总数字来自本次数据（回归基线366/10/16/12/6/6/5/1）。
 
-### 4.2 数据与写入安全
+### 4.2 字节与失败安全
+- 禁止整份 JSON 重序列化回写；RawJson 原始字节区间只 patch 变化的目标 modelName 字面量。
+- 临时文件必须同目录 GUID；写透（Flush true）→ 回读比较 → VerifyGeneratedOutput → 原子移动；失败清理 tmp、旧目标不动、输入不改、不要部分提交/静默跳过/自动重试。
+- 错误阶段名：读取输入文件/解析输入 JSON/校验数据结构/校验目标 KMFX/确认筛选结果/校验导出路径/生成后处理副本/复核输出副本/写入临时文件/提交输出文件 等。ErrorDialog 必须显示阶段/原因/文件/对象；失败时不要给成功报告。
 
-- **不要把整份 JSON 解析后再 `JSON.stringify`/重序列化**：会改写 `1190.0` 等数字字面量。用 `RawJson` 的原始字节区间，仅替换变化目标 `modelName` 的字面量。
-- 生成“完整新字节 → 重新解析/规则复核 → 同目录 GUID 临时文件写透 → 回读比较 → 原子移动覆盖”；失败不覆盖旧目标、原输入不改、临时文件清理。
-- `ProcessingException.Stage` 是中文阶段名（如 `读取输入文件`、`解析输入 JSON`、`校验数据结构`、`校验目标 KMFX`、`确认筛选结果`、`提交输出文件`）；错误窗应继续显示阶段/原因/文件/对象和“未写出/未改原文件”的保证。
-- 不要吞异常、不要部分提交、不要自动重试、不要跳过失败对象。
+### 4.3 v1.3 交互（必须保持）
+- MainForm 只创建两个操作按钮：_renameButton(Name btnRenameDoors) 与 _exportButton(Name btnExportFile)。不要恢复 _screenButton 或独立筛选门板按钮。
+- 状态字段 _prepared (PreparedModification?)、_lastExportPath (string?)、BusyAction{None,Modifying,Exporting}。载入新文件/拖入有效新路径要清两者并只启用修改；导出禁用直到已确认内存结果。
+- ModifyNamesAsync 点修改：后台 ScreenFile → 弹 ScreeningReportForm；取消/ Esc 不改不写；“确认修改”才清旧 _prepared/_lastExportPath，然后后台 PrepareModification(inputPath, expectedInputSha256: screening.InputSha256)。成功 _prepared=prepared、_outputPath=prepared.DefaultOutputPath，弹 ReportForm(prepared)（不是成功提交报告）。退出后状态“修改完成（尚未导出）…”并聚焦导出；失败清 _prepared 并 ErrorDialog，不写盘。
+- ExportAsync：仅 _prepared 存在且 !_busy；SaveFileDialog seed=_lastExportPath ?? prepared.DefaultOutputPath；先拒绝 full==input；File.Exists 时自弹 Yes/No 默认 Button2=No；否不改；是才后台 ExportPrepared。成功必须保留 _prepared（可重复导出），设 _lastExportPath，显示“导出成功”+提示，再可导出；失败保留 _prepared；不得自动清空成功结果。只有重新选文件或确认新修改才替换。
+- 拖动/文件选择共用 SelectFile。仅单文件、存在、.json（OrdinalIgnoreCase）；非法/多文件/文件夹保留旧选择+旧 _prepared。
+- UpdateInteractiveState: renameEnabled=!busy&&hasFile；exportEnabled=!busy&&hasFile&&_prepared!=null；progress.Visible=_busy；AcceptButton 有 prepared/已就绪时为 export，否则 rename。
+- 任何 UI 文案不能把“确认修改”说成已写入/已提交；修改报告必须显示“已写入文件：否”。只有导出成功是写盘结果。
 
-### 4.3 v1.2 两步语义（新改动必须保留）
+## 5. 构建/测试/发布
 
-- **筛选门板** = 只读预览，弹“筛选报告 — 待确认”；**不能在里面写任何文件**。只有第二步提交成功后才能弹绿色“处理报告 — 成功”。
-- 筛选显示 8 个汇总，其中第 7 个是“待改名数（计划）”；筛选后的空状态需要用户点“关闭预览”回到主窗，随后才启用“修改门板名称”。
-- 第二步 `ModifyNamesAsync` 必须把筛选结果的 `InputSha256` 传入 `ProcessFile(expectedInputSha256: …)`；Core 在读完原始字节后比对当前 SHA-256（OrdinalIgnoreCase），不同则抛 `ProcessingException(Stage="确认筛选结果", …)`，不写任何文件。
-- 修改成功、修改失败或重新选择/拖入另一个文件后都要清空 `_screening`：成功后重新只需“筛选门板”可用，不能跳过筛选直接再次修改。
-- 拖放：主窗+输入框 `AllowDrop=true`；仅接受**恰好一个、存在、扩展名 `.json`（忽略大小写）**的 `FileDrop`。非法/多文件/文件夹/非文件拒绝且不改变当前选择和已有筛选；两条载入路径共用一个 `SelectFile`。
-- 初始两按钮禁用并显示明显灰底；载入后只启用“筛选门板”；筛选完成关闭预览后才启用“修改门板名称”。`UiTheme.SetPrimaryAvailable` 负责禁用态视觉。
-
-## 5. 构建与测试（在仓库根执行）
-
-要求 Windows 10/11 x64 + .NET 8 SDK。
+要求 Windows 10/11 x64 + .NET 8 SDK。仓库根 powershell：
 
 ```powershell
 dotnet build src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release
 dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release
-# 预期公开：RESULT: passed=18 failed=0 skipped=4 （4 个私有金标准自动 [SKIP]）
-
-# 仅当本地有私有真实样本和旧版私有参考时（二者不入库，不要提交）：
-dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release -- `
-  "<private-sample.json>" "<archived-v1.0-reference.json>"
-# 预期完整：RESULT: passed=22 failed=0 skipped=0
+# 预期公开：RESULT: passed=20 failed=0 skipped=4
+# 私有完整（仅本地有私有样本和旧版参考时，不要把文件/路径写进仓库）：
+dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release -- "<private-sample.json>" "<archived-v1.0-reference.json>"
+# 预期完整：RESULT: passed=24 failed=0 skipped=0
+dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release -r win-x64 --self-contained true -o release
 ```
 
-- 不要为了测试把真实私有数据、客户名称、真实路径、截图/日志写进仓库；不要在没有私有样本时伪造私人金标准通过。改动测试计数时同步 README/docs/04/docs/05/docs/03。
-- 样本基线（仅作回归期望，不是程序常量）：主树 366 / 合格父 10 / 直接子 16 / 命中 12 / 排除 6 / 最终目标 6 / 改 5 / 已符合 1。
-- 变更业务规则或 UI 流程时：加/改合成测试 → 保持公开默认可跑 → 可选跑私有完整回归 → 更新相关 docs 与版本号（App csproj 的 Version/FileVersion）。
-- 发布：`dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release -r win-x64 --self-contained true -o release`。SDK 会附带几个本程序不用的 WPF 原生 DLL；分发只保留 `release\酷家乐JSON后处理.exe`。`release/` 被 `.gitignore` 忽略，切勿 `git add -f` 二进制或私料。
-- `.csproj` 刻意启用 `PublishSingleFile` / `SelfContained` / `IncludeNativeLibrariesForSelfExtract=false` / `IncludeSourceRevisionInInformationalVersion=false`（可复现）。改发布设置时重新确认真实单 exe。
+- SDK 会多出未用的 WPF 原生 DLL；分发只保留 release\酷家乐JSON后处理.exe（release/ 已忽略，不提交）。csproj：PublishSingleFile/SelfContained/IncludeNativeLibrariesForSelfExtract=false/IncludeSourceRevisionInInformationalVersion=false。
+- 本机维护者便携 SDK 与可写环境前缀在仓库外本地工作区 AGENTS；不是公开要求。工作区 exe 若继承 Low Mandatory Level 写入会 Access denied，可 icacls "<exe>" /setintegritylevel Medium。不要在测试中写原始输入。
+- 改测试计数必须同步 README/docs/01/03/04/06 等。tests 的无参模式必须能公开独立跑，私有金标准缺参自动 skip。
 
-## 6. 改动后检查清单
+## 6. 没做完别冒称
 
-1. `dotnet build ... -c Release` 为 **0 warning / 0 error**。
-2. 公开测试 **18 pass / 0 fail / 4 skip**；有私料时额外完整 **22 pass / 0 fail / 0 skip**。
-3. 若改 GUI：至少实际走一遍 选择/拖放 → 筛选预览 → 关闭 → 修改 → 成功报告 → 关闭；确认只读阶段不写文件、成功后清空筛选。
-4. `git diff --check`；`git status --short --untracked-files=all` 应只有你预期的源码/文档，不能有真实 JSON、截图、release/、临时目录。
-5. 对将提交的全部文件搜敏感词/私人路径（客户名、样本名、家目录、token 等）。本仓库只允许脱敏通用示例与合成 fixture。
-6. 更新 docs/README（数字、版本、行为/接口有变化时都要改）。提交并推送 `main`；不要 force push。
+- v1.3 未重做真实鼠标从资源管理器拖拽（沿用 v1.2 拖放入口/事件验证），未在第二台干净机/断网复测，无代码签名。
+- 过期输入只在 PrepareModification 单测合成 fixture 验证；未在 GUI 手工制造过期输入。输出和确认不要宣称超出这些验证的范围。
+- 私有样本、真实客户名/路径、完整参考 JSON、截图、日志不入公开仓库。仓库外的私有验收资料只用于本地；不复制不链接进 docs。对将提交文件 grep 敏感路径后再 commit。
 
-## 7. 当前交付事实（2026-12-16）
+## 7. 当前交付事实（2026-12-16 v1.3.0）
 
-- v1.2.0 功能提交 `47765a3`（`feat: add drag-drop and two-step screening workflow`），已推 `origin/main`；上一功能提交 `0f7d855` 是产品更名。之后新增本 AGENTS 文档的提交只做导航。
-- 最终 v1.2.0 自包含单 exe（本地 `release/`，不入 Git）：62,637,645 字节，SHA-256 `AC2AB1292EBD706231CA7C96647FB449CEF382ABA5E5003AF814A0E9126B353F`；FileVersion 1.2.0.0，ProductVersion 1.2.0。
-- 自动化：公开 18 pass / 0 fail / 4 skip；完整 22 pass / 0 fail；另有拖放探针 15/15（合法单个 JSON 载入并只启用筛选；非 JSON/多文件/文件夹拒绝且保留旧选择）。
-- 真实 GUI（原样本，只读输入）：筛选只读不写文件 → 关闭预览后修改可用 → 成功报告，8 汇总 366/10/16/12/6/6/5/1；保存输出字节仍 `0eb23d44…889ca`，输入哈希仍 `34ffcacb…f76aa`。私有截图/日志在仓库外私有验收资料 `验收记录/v1.2/`。
-- 说明过的残余范围：拖放通过构造 FileDrop 调 MainForm 事件验证，未做真实鼠标从资源管理器拖拽的人工体验；过期输入由核心单测覆盖，未单独人工制造 GUI 过期输入；未在第二台干净机或断网复测、无代码签名。避免把“已测”说成“全部人工走通”。
-
-## 8. 目录/隐私边界速记
-
-- 本仓库是公开仓库，只放源码、合成测试、脱敏文档。`release/` 的 exe 本地可用但不跟踪。
-- 私有验收资料在仓库外的维护者本地目录（真实样本参考、旧版参考、截图、日志、未脱敏原稿）——**绝不复制进公开仓库**。
-- 早期草稿/分析区是独立本地工作区，也有指向本仓库的 AGENTS.md；不要把那里旧的 JSON 分析文档当成当前规则/实现。
+- 功能改动完成后 commit 到 main，最终 commit hash 用 git log -1 查看（勿依赖文档写死的当前值）。公开仓库仅这些源文件/合成测试/脱敏文档；release 与私料被忽略。
+- 最终 v1.3.0 发布 exe（仅本地 release，不入 Git）：62,640,876 字节，SHA-256 a439fff674f049b03be8929285643d6bac636e85b6932fec9b9cc9dd5b802002；FileVersion 1.3.0.0 / ProductVersion 1.3.0。
+- 自动化：公开 20 passed / 0 failed / 4 skipped；私有完整 24 passed / 0 failed / 0 skipped；Release 构建 0 warning / 0 error。
+- 真实 GUI（原始样本只读，最终独立 exe）：初始仅两操作按钮灰；载入只修改可用；点修改约0.7s弹筛选确认，取消不改不动；确认后约1.1s弹修改完成尚未导出且实读“已写入文件：否”，确认前后既有输出 mtime/hash及输入 hash 不变，无 tmp；退出报告导出启用；导出第一次、第二次新路径均成功，5719061字节、SHA-256 0eb23d447781e1cebd3afe30639907679b46d4fb32fdf20bf877b4038d6889ca；再导出到已存在路径出现覆盖确认（默认否），选是后“已覆盖”仍同 SHA；导出后结果仍保留可再导出。私有证据在仓库外验收记录/v1.3（12张截图+日志）。
+- 上一代 v1.2.0（历史）：commit47765a3 拖放/筛选门板两步；v1.3 已替换其按钮流程，不要回退。

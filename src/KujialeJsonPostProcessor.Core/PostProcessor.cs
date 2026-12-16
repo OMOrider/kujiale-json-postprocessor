@@ -56,11 +56,21 @@ public static class JsonPostProcessor
     }
 
     /// <summary>
-    /// 第二步“修改门板名称”：读取 → 校验/生成计划 → 内存定点改写 → 临时文件 → 回读复核 → 原子提交。
-    /// 任何异常都发生在提交前或提交失败，原有输入与旧目标不被触碰；成功提交后才返回结果。
-    /// 若提供 <paramref name="expectedInputSha256"/>（第一步筛选得到的摘要），原始字节摘要不一致时按失败停止，要求重新筛选。
+    /// 兼容入口：读取→校验/生成计划→内存改写并复核→立即导出到默认输出路径。
+    /// 当前界面流程使用 ScreenFile → 用户确认 → PrepareModification → 退出报告 → ExportPrepared。
     /// </summary>
     public static ProcessingResult ProcessFile(string inputPath, Func<DateTime>? clock = null, string? expectedInputSha256 = null)
+    {
+        PreparedModification prepared = PrepareModification(inputPath, clock, expectedInputSha256);
+        return ExportPrepared(prepared, prepared.DefaultOutputPath, clock);
+    }
+
+    /// <summary>
+    /// “确认修改”：重新读取输入，校验/生成计划 → 内存定点改写 → 重新解析并规则复核。
+    /// 仅返回内存中的 PreparedModification，不写输入、输出或临时文件；还需要调用 ExportPrepared 才落盘。
+    /// 若提供 expectedInputSha256（筛选报告时记下的原始字节摘要），不一致就失败并要求重新点“修改门板名称”。
+    /// </summary>
+    public static PreparedModification PrepareModification(string inputPath, Func<DateTime>? clock = null, string? expectedInputSha256 = null)
     {
         if (string.IsNullOrWhiteSpace(inputPath))
             throw new ProcessingException("校验输入路径", "没有选择待处理的 JSON 文件。", filePath: inputPath);
@@ -72,14 +82,14 @@ public static class JsonPostProcessor
             throw new ProcessingException("校验输入路径", "输入文件路径无效：" + ex.Message, filePath: inputPath, innerException: ex);
         }
 
-        string outputPath;
-        try { outputPath = BuildOutputPath(fullInput); }
+        string defaultOutputPath;
+        try { defaultOutputPath = BuildOutputPath(fullInput); }
         catch (Exception ex) when (IsIoLike(ex) || ex is ArgumentException or ArgumentOutOfRangeException)
         {
-            throw new ProcessingException("校验输出路径", "无法根据输入文件名计算输出路径：" + ex.Message, filePath: fullInput, innerException: ex);
+            throw new ProcessingException("校验输出路径", "无法根据输入文件名计算默认导出路径：" + ex.Message, filePath: fullInput, innerException: ex);
         }
 
-        if (string.Equals(Path.GetFullPath(fullInput), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(Path.GetFullPath(fullInput), Path.GetFullPath(defaultOutputPath), StringComparison.OrdinalIgnoreCase))
             throw new ProcessingException("校验输出路径", "输出路径不能与输入路径相同；原文件绝不被修改。", filePath: fullInput);
 
         byte[] original;
@@ -94,7 +104,7 @@ public static class JsonPostProcessor
             string currentInputSha256 = Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant();
             if (!string.Equals(currentInputSha256, expectedInputSha256, StringComparison.OrdinalIgnoreCase))
                 throw new ProcessingException("确认筛选结果",
-                    "筛选后输入文件已发生变化。请重新点击“筛选门板”后再修改门板名称；本次未写入任何文件。",
+                    "筛选后输入文件已发生变化。请重新点击“修改门板名称”后再确认；本次未写入任何文件。",
                     filePath: fullInput);
         }
 
@@ -116,36 +126,74 @@ public static class JsonPostProcessor
         catch (ProcessingException) { throw; }
         catch (Exception ex)
         {
-            throw new ProcessingException("生成后处理副本", "无法生成后处理副本：" + ex.Message,
-                objectPath: "$", filePath: outputPath, innerException: ex);
+            throw new ProcessingException("生成后处理副本", "无法在内存中生成修改结果：" + ex.Message,
+                objectPath: "$", filePath: fullInput, innerException: ex);
         }
 
         VerifyGeneratedOutput(outputBytes, plan);
 
+        return new PreparedModification
+        {
+            InputPath = fullInput,
+            DefaultOutputPath = defaultOutputPath,
+            PreparedAt = (clock ?? (() => DateTime.Now))(),
+            Summary = MakeSummary(plan),
+            Targets = plan.Targets.Select(t => t.Detail).ToList(),
+            Excluded = plan.Excluded.Select(e => e.Detail).ToList(),
+            InputSha256 = Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant(),
+            OutputSha256 = Convert.ToHexString(SHA256.HashData(outputBytes)).ToLowerInvariant(),
+            OutputSize = outputBytes.Length,
+            OutputBytes = outputBytes,
+            Plan = plan
+        };
+    }
+
+    /// <summary>
+    /// “导出后处理文件”：把此前确认并在内存中复核的字节写到用户选择的路径。
+    /// 同目录 GUID 临时文件 → 写透 → 回读比较 → 再按原计划复核 → 原子移动覆盖；失败保留旧目标且清理临时文件。
+    /// 可对同一 PreparedModification 重复调用（原样字节）；成功后不产生也不能替代新的修改确认。
+    /// </summary>
+    public static ProcessingResult ExportPrepared(PreparedModification modification, string outputPath, Func<DateTime>? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(modification);
+        if (string.IsNullOrWhiteSpace(outputPath))
+            throw new ProcessingException("校验导出路径", "没有选择后处理文件的保存路径。", filePath: outputPath);
+
+        string fullOutput;
+        try { fullOutput = Path.GetFullPath(outputPath); }
+        catch (Exception ex) when (IsIoLike(ex))
+        {
+            throw new ProcessingException("校验导出路径", "导出路径无效：" + ex.Message, filePath: outputPath, innerException: ex);
+        }
+
+        if (string.Equals(Path.GetFullPath(modification.InputPath), fullOutput, StringComparison.OrdinalIgnoreCase))
+            throw new ProcessingException("校验导出路径", "导出路径不能与输入原文件相同；原文件绝不被修改。", filePath: fullOutput);
+
+        if (modification.Plan is null || modification.OutputBytes.Length == 0 ||
+            modification.OutputSize != modification.OutputBytes.Length ||
+            !string.Equals(Convert.ToHexString(SHA256.HashData(modification.OutputBytes)).ToLowerInvariant(), modification.OutputSha256, StringComparison.OrdinalIgnoreCase))
+            throw new ProcessingException("导出后处理文件", "内部状态异常：没有可验证的已确认修改结果。", filePath: fullOutput);
+
         bool overwrote;
-        try { overwrote = WriteTempVerifyAndCommit(outputPath, outputBytes, plan); }
+        try { overwrote = WriteTempVerifyAndCommit(fullOutput, modification.OutputBytes, modification.Plan); }
         catch (ProcessingException) { throw; }
         catch (Exception ex)
         {
-            throw new ProcessingException("写入输出文件", "写入输出文件时发生未预期错误，处理已停止：" + ex.Message,
-                filePath: outputPath, innerException: ex);
+            throw new ProcessingException("导出后处理文件", "导出后处理文件时发生未预期错误，操作已停止：" + ex.Message,
+                filePath: fullOutput, innerException: ex);
         }
-
-        DateTime completed = (clock ?? (() => DateTime.Now))();
-        var detailTargets = plan.Targets.Select(t => t.Detail).ToList();
-        var excluded = plan.Excluded.Select(e => e.Detail).ToList();
 
         return new ProcessingResult
         {
-            InputPath = fullInput,
-            OutputPath = outputPath,
-            CompletedAt = completed,
+            InputPath = modification.InputPath,
+            OutputPath = fullOutput,
+            CompletedAt = (clock ?? (() => DateTime.Now))(),
             OverwroteExisting = overwrote,
-            Summary = MakeSummary(plan),
-            Targets = detailTargets,
-            Excluded = excluded,
-            InputSha256 = Convert.ToHexString(SHA256.HashData(original)).ToLowerInvariant(),
-            OutputSha256 = Convert.ToHexString(SHA256.HashData(outputBytes)).ToLowerInvariant()
+            Summary = modification.Summary,
+            Targets = modification.Targets,
+            Excluded = modification.Excluded,
+            InputSha256 = modification.InputSha256,
+            OutputSha256 = modification.OutputSha256
         };
     }
 

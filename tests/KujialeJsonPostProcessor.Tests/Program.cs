@@ -77,6 +77,8 @@ internal static class Program
             Test("Report text formatter includes all run/summary/target info", TestReportFormatter);
             Test("Screening step is read-only and previews the same targets", TestScreeningReadOnly);
             Test("Screening token rejects changed input and allows fresh rescreening", TestScreeningChangedGuard);
+            Test("PrepareModification keeps result in memory and ExportPrepared can be repeated", TestPrepareInMemoryAndRepeatedExport);
+            Test("Stale confirmation and export failures fail closed; prepared result can retry", TestPrepareGuardAndExportFailures);
         }
         finally
         {
@@ -90,9 +92,9 @@ internal static class Program
             foreach (var f in _failures) Console.Error.WriteLine(f);
             return 1;
         }
-        if (hasPrivateSample && _passed + _skipped != 22)
+        if (hasPrivateSample && _passed + _skipped != 24)
         {
-            Console.Error.WriteLine("ERROR: full private regression must execute exactly 22 tests.");
+            Console.Error.WriteLine("ERROR: full private regression must execute exactly 24 tests.");
             return 1;
         }
         return 0;
@@ -787,8 +789,117 @@ internal static class Program
 
         var screening = JsonPostProcessor.ScreenFile(r.InputPath, () => new DateTime(2026, 12, 16, 14, 20, 30, DateTimeKind.Local));
         string previewText = ReportTextFormatter.ToScreeningText(screening);
-        foreach (string needle in new[] { "筛选报告 — 待确认", "仅完成只读筛选", "尚未写入", screening.InputSha256, "待改名数（计划）：1", "最终目标模型数：1", "1. 待改名", "旧名称 → 计划新 modelName：右开门板", "（无）" })
+        foreach (string needle in new[] { "筛选报告 — 待确认修改", "仅完成只读筛选，尚未修改、尚未写入任何文件", "下一步：点击“确认修改”只在内存中生成并复核修改结果，仍不落盘", "默认导出位置（尚未写入）：", screening.InputSha256, "待改名数（计划）：1", "最终目标模型数：1", "1. 待改名", "旧名称 → 计划新 modelName：右开门板", "（无）" })
             AssertContains(needle, previewText, "screening formatter includes");
+    }
+
+    private static void TestPrepareInMemoryAndRepeatedExport()
+    {
+        string dir = NewCase("prepare_in_memory_export");
+        var changed = Child("c1", "旧名称", parameters: Arr(KmfEntry("1.0")));
+        var conform = Child("c2", "右开门板", ignoreParameters: Arr(KmfEntry("1")));
+        var excluded = Child("c3", "中间件", ignoreParameters: Arr(KmfEntry("0")));
+        byte[] input = RootBytes(Parent("p", Arr(changed, conform, excluded)));
+        string inputPath = WriteBytes(dir, "input.json", input);
+        DateTime mtimeBefore = File.GetLastWriteTimeUtc(inputPath);
+        byte[] expected = ExpectedByPlan(input, JsonPostProcessor.BuildPlan(input));
+        var screening = JsonPostProcessor.ScreenFile(inputPath);
+
+        var prepared = JsonPostProcessor.PrepareModification(inputPath,
+            () => new DateTime(2026, 12, 16, 17, 30, 0, DateTimeKind.Local), screening.InputSha256);
+        AssertEqual(4, prepared.Summary.ScannedModels, "prepared scanned");
+        AssertEqual(1, prepared.Summary.QualifiedParents, "prepared parents");
+        AssertEqual(3, prepared.Summary.DirectChildren, "prepared direct children");
+        AssertEqual(3, prepared.Summary.MatchedCandidates, "prepared matched");
+        AssertEqual(1, prepared.Summary.ExcludedMiddle, "prepared excluded");
+        AssertEqual(2, prepared.Summary.FinalTargets, "prepared final targets");
+        AssertEqual(1, prepared.Summary.Modified, "prepared modified");
+        AssertEqual(1, prepared.Summary.AlreadyConforming, "prepared conforming");
+        AssertEqual(2, prepared.Targets.Count, "prepared detail count");
+        AssertEqual(1, prepared.Excluded.Count, "prepared excluded detail count");
+        AssertEqual("右开门板", prepared.Targets[0].NewModelName, "prepared new name");
+        AssertEqual("2026-12-16 17:30:00", prepared.PreparedAtText, "prepared time text");
+        AssertEqual(Path.Combine(dir, "后处理-input.json"), prepared.DefaultOutputPath, "prepared default export path");
+        AssertEqual(expected.Length, prepared.OutputSize, "prepared output size");
+        AssertEqual(Sha256(expected), prepared.OutputSha256, "prepared output hash");
+        AssertEqual(Sha256(input), prepared.InputSha256, "prepared input hash");
+        AssertTrue(!File.Exists(prepared.DefaultOutputPath), "PrepareModification creates no output");
+        AssertEqual(1, Directory.GetFiles(dir).Length, "prepare leaves only input");
+        AssertByteEqual(input, File.ReadAllBytes(inputPath), "prepare keeps input bytes");
+        AssertEqual(mtimeBefore, File.GetLastWriteTimeUtc(inputPath), "prepare keeps input mtime");
+
+        string preview = ReportTextFormatter.ToPreparedText(prepared);
+        foreach (string needle in new[] { "修改完成报告 — 尚未导出", "已写入磁盘：否", "结果状态：修改完成（内存修改已复核，尚未导出文件）", prepared.DefaultOutputPath, prepared.InputSha256, prepared.OutputSha256, "实际修改 modelName 数：1", "新 modelName：右开门板" })
+            AssertContains(needle, preview, "prepared text must say not yet exported");
+
+        // 已确认结果是内存快照：之后输入变化也不影响此次导出字节；重新修改才会读新输入。
+        byte[] inputAfterPrepare = new byte[input.Length + 1];
+        Buffer.BlockCopy(input, 0, inputAfterPrepare, 0, input.Length);
+        inputAfterPrepare[^1] = (byte)' ';
+        File.WriteAllBytes(inputPath, inputAfterPrepare);
+        var first = JsonPostProcessor.ExportPrepared(prepared, prepared.DefaultOutputPath,
+            () => new DateTime(2026, 12, 16, 17, 31, 0, DateTimeKind.Local));
+        AssertEqual(false, first.OverwroteExisting, "first export new file");
+        AssertEqual(prepared.DefaultOutputPath, first.OutputPath, "first export path");
+        AssertEqual("2026-12-16 17:31:00", first.CompletedAtText, "export time text");
+        AssertEqual(prepared.OutputSha256, first.OutputSha256, "first export hash reported");
+        AssertByteEqual(expected, File.ReadAllBytes(first.OutputPath), "first export equals confirmed in-memory bytes");
+        AssertByteEqual(inputAfterPrepare, File.ReadAllBytes(inputPath), "export never alters input snapshot changes");
+
+        string nested = Path.Combine(dir, "另存 目录 #1");
+        Directory.CreateDirectory(nested);
+        string alt = Path.Combine(nested, "副本 空格#2.json");
+        var second = JsonPostProcessor.ExportPrepared(prepared, alt);
+        AssertEqual(false, second.OverwroteExisting, "alternate export new file");
+        AssertEqual(prepared.OutputSha256, second.OutputSha256, "alternate export hash same");
+        AssertByteEqual(expected, File.ReadAllBytes(alt), "repeated export identical bytes");
+
+        var third = JsonPostProcessor.ExportPrepared(prepared, prepared.DefaultOutputPath);
+        AssertEqual(true, third.OverwroteExisting, "repeated export to existing target overwrites");
+        AssertByteEqual(expected, File.ReadAllBytes(third.OutputPath), "overwrite repeated export identical bytes");
+        AssertEqual(3, Directory.GetFiles(dir, "*.json", SearchOption.AllDirectories).Length, "only expected exported files exist");
+    }
+
+    private static void TestPrepareGuardAndExportFailures()
+    {
+        string dir = NewCase("prepare_guard_export_fail");
+        var c = Child("c", "旧名称", parameters: Arr(KmfEntry("1.0")));
+        byte[] original = RootBytes(Parent("p", Arr(c)));
+        string inputPath = WriteBytes(dir, "input.json", original);
+        var screening = JsonPostProcessor.ScreenFile(inputPath);
+        byte[] sentinel = Encoding.UTF8.GetBytes("旧目标哨兵-导出失败也不能破坏");
+        File.WriteAllBytes(screening.OutputPath, sentinel);
+
+        byte[] changed = new byte[original.Length + 1];
+        Buffer.BlockCopy(original, 0, changed, 0, original.Length);
+        changed[^1] = (byte)'\n';
+        File.WriteAllBytes(inputPath, changed);
+        ExpectProcessingException(() => JsonPostProcessor.PrepareModification(inputPath, expectedInputSha256: screening.InputSha256),
+            "确认筛选结果", "已发生变化");
+        AssertByteEqual(sentinel, File.ReadAllBytes(screening.OutputPath), "stale prepare does not touch old target");
+        AssertByteEqual(changed, File.ReadAllBytes(inputPath), "stale prepare keeps current input");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "stale prepare leaves no temp");
+
+        var fresh = JsonPostProcessor.ScreenFile(inputPath);
+        var prepared = JsonPostProcessor.PrepareModification(inputPath, expectedInputSha256: fresh.InputSha256);
+        AssertByteEqual(sentinel, File.ReadAllBytes(screening.OutputPath), "prepare after confirm still writes nothing");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "prepare after confirm leaves just input+sentinel");
+
+        var same = ExpectProcessingException(() => JsonPostProcessor.ExportPrepared(prepared, inputPath), "校验导出路径", "不能与输入原文件相同");
+        AssertByteEqual(changed, File.ReadAllBytes(inputPath), "export to input path rejected without write");
+        AssertEqual(Path.GetFullPath(inputPath), same.FilePath, "same-path error locator");
+
+        using (var hold = new FileStream(screening.OutputPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            ExpectProcessingException(() => JsonPostProcessor.ExportPrepared(prepared, screening.OutputPath), "提交输出文件");
+        }
+        AssertByteEqual(sentinel, File.ReadAllBytes(screening.OutputPath), "locked export failure preserves old target");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "locked export failure leaves no temp residue");
+
+        var retry = JsonPostProcessor.ExportPrepared(prepared, screening.OutputPath);
+        AssertEqual(true, retry.OverwroteExisting, "same prepared can retry after export failure");
+        AssertEqual(prepared.OutputSha256, Sha256(File.ReadAllBytes(retry.OutputPath)), "retried export equals prepared bytes");
+        AssertByteEqual(changed, File.ReadAllBytes(inputPath), "input unchanged through exports");
     }
 
     private static void TestScreeningReadOnly()
