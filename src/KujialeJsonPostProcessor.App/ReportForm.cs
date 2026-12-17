@@ -44,12 +44,19 @@ public sealed class ReportForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64F));
 
         // 成功横幅
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(21, 92, 68), Margin = Padding.Empty };
+        var header = new GradientPanel
+        {
+            Dock = DockStyle.Fill,
+            GradientStart = Color.FromArgb(11, 82, 63),
+            GradientEnd = Color.FromArgb(14, 132, 107),
+            Margin = Padding.Empty
+        };
+        UiTheme.PaintHeaderArt(header, Color.FromArgb(120, 228, 180));
         var title = new Label
         {
             AutoSize = true,
             Text = "✓ 修改完成（尚未导出）",
-            Font = UiTheme.Ui(18f, FontStyle.Bold),
+            Font = UiTheme.Ui(20f, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
             Location = new Point(26, 11)
@@ -245,7 +252,16 @@ public sealed class ReportForm : Form
         for (int i = 0; i < metrics.Length; i++)
         {
             var m = metrics[i];
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Surface, Margin = new Padding(4, 0, 4, 0), AccessibleName = m.Caption + "：" + m.Value };
+            var card = new RoundedPanel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = UiTheme.Surface,
+                Margin = new Padding(4, 0, 4, 0),
+                AccessibleName = m.Caption + "：" + m.Value,
+                BorderColor = Color.FromArgb(221, 230, 238),
+                BorderWidth = 1f,
+                CornerRadius = 12
+            };
             var stripe = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = m.Accent };
             var value = new Label
             {

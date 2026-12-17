@@ -8,6 +8,7 @@ public sealed class MainForm : Form
 {
     private readonly TextBox _inputBox;
     private readonly TextBox _outputBox;
+    private readonly RoundedPanel _inputShell;
     private readonly Button _selectButton;
     private readonly Button _renameButton;
     private readonly Button _exportButton;
@@ -37,8 +38,8 @@ public sealed class MainForm : Form
         Font = UiTheme.Ui();
         BackColor = UiTheme.Background;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(960, 560);
-        MinimumSize = new Size(820, 520);
+        ClientSize = new Size(1000, 650);
+        MinimumSize = new Size(860, 610);
         KeyPreview = true;
         DoubleBuffered = true;
 
@@ -54,69 +55,170 @@ public sealed class MainForm : Form
             BackColor = UiTheme.Background
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 108F));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 70F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 86F));
 
-        // 标题区
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Header, Margin = Padding.Empty };
+        // 渐变标题区：品牌徽记 + 标题 + 简短价值说明。
+        var header = new GradientPanel
+        {
+            Dock = DockStyle.Fill,
+            GradientStart = UiTheme.Header,
+            GradientEnd = UiTheme.HeaderEnd,
+            Margin = Padding.Empty
+        };
+        UiTheme.PaintHeaderArt(header, Color.FromArgb(52, 190, 190));
+        var brand = new RoundedPanel
+        {
+            Location = new Point(28, 26),
+            Size = new Size(54, 54),
+            BackColor = Color.FromArgb(31, 143, 137),
+            BorderColor = Color.FromArgb(151, 228, 218),
+            BorderWidth = 1.4f,
+            CornerRadius = 16
+        };
+        brand.Controls.Add(new Label
+        {
+            Dock = DockStyle.Fill,
+            Text = "K",
+            Font = UiTheme.Ui(22f, FontStyle.Bold),
+            ForeColor = Color.White,
+            BackColor = Color.Transparent,
+            TextAlign = ContentAlignment.MiddleCenter,
+            UseMnemonic = false
+        });
         var title = new Label
         {
             AutoSize = true,
             Text = "酷家乐JSON后处理",
-            Font = UiTheme.Ui(18f, FontStyle.Bold),
+            Font = UiTheme.Ui(21f, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
-            Location = new Point(28, 12)
+            Location = new Point(99, 18),
+            UseMnemonic = false
         };
         var subtitle = new Label
         {
             AutoSize = true,
-            Text = "选择或拖入 JSON → 修改门板名称 → 确认修改 → 退出报告 → 导出后处理文件",
+            Text = "门板 KMFX 规则化重命名 · 原文件只读 · 本地处理",
             Font = UiTheme.Ui(9.5f),
             ForeColor = UiTheme.HeaderSubtle,
             BackColor = Color.Transparent,
-            Location = new Point(30, 48)
+            Location = new Point(101, 55),
+            UseMnemonic = false
         };
+        var tag = new RoundedPanel
+        {
+            Size = new Size(190, 30),
+            BackColor = Color.FromArgb(23, 93, 108),
+            BorderColor = Color.FromArgb(101, 180, 184),
+            BorderWidth = 1f,
+            CornerRadius = 15,
+            Margin = Padding.Empty
+        };
+        tag.Controls.Add(new Label
+        {
+            Dock = DockStyle.Fill,
+            Text = "KMFX · 门板方向",
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = UiTheme.Ui(9f, FontStyle.Bold),
+            ForeColor = Color.FromArgb(205, 238, 236),
+            BackColor = Color.FromArgb(23, 93, 108),
+            UseMnemonic = false
+        });
+        header.Controls.Add(brand);
         header.Controls.Add(title);
         header.Controls.Add(subtitle);
+        header.Controls.Add(tag);
+        header.Resize += (_, _) => tag.Location = new Point(Math.Max(100, header.ClientSize.Width - tag.Width - 26), 29);
         root.Controls.Add(header, 0, 0);
 
-        // 表单内容
-        var content = new TableLayoutPanel
+        // 中央白色圆角卡片：流程条、文件选择、默认导出位置和轻提示。
+        var contentHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UiTheme.Background,
+            Padding = new Padding(26, 18, 26, 10),
+            Margin = Padding.Empty
+        };
+        var card = new RoundedPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UiTheme.Surface,
+            BorderColor = UiTheme.CardBorder,
+            BorderWidth = 1f,
+            CornerRadius = 22,
+            Padding = new Padding(30, 22, 30, 20),
+            Margin = Padding.Empty
+        };
+        var contentLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
-            Padding = new Padding(28, 20, 28, 10),
-            BackColor = UiTheme.Background,
+            RowCount = 8,
+            Padding = Padding.Empty,
             Margin = Padding.Empty,
-            AutoScroll = true
+            BackColor = UiTheme.Surface
         };
-        content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        content.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        contentLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var inputLabel = UiTheme.TextLabel("1. 选择或拖入待处理的 JSON 文件", UiTheme.Ui(10f, FontStyle.Bold), UiTheme.Ink, 6);
-        content.Controls.Add(inputLabel, 0, 0);
+        var flowHint = new Label
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = false,
+            Text = "① 选择 JSON   →   ② 修改门板名称 · 确认修改   →   ③ 退出修改报告   →   ④ 导出后处理文件",
+            Font = UiTheme.Ui(9f, FontStyle.Bold),
+            ForeColor = Color.FromArgb(34, 85, 104),
+            BackColor = UiTheme.BadgeBack,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Padding = new Padding(10, 0, 10, 0),
+            Margin = new Padding(0, 0, 0, 18),
+            AutoEllipsis = true,
+            UseMnemonic = false
+        };
+        UiTheme.RoundControl(flowHint, 14);
+        contentLayout.Controls.Add(flowHint, 0, 0);
+
+        var inputLabel = UiTheme.TextLabel("1. 选择或拖入待处理的 JSON 文件", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
+        contentLayout.Controls.Add(inputLabel, 0, 1);
 
         _inputBox = CreatePathBox("输入文件路径");
         _inputBox.Name = "txtInputPath";
         _inputBox.PlaceholderText = "可直接把 .json 文件拖到此栏，或点击右侧“选择文件…”";
         _inputBox.AccessibleDescription = "可直接把 .json 文件拖到此栏；只读，可拖动选择文本并按 Ctrl+C 复制";
+        _inputBox.BackColor = UiTheme.SurfaceSoft;
         _inputBox.AllowDrop = true;
         _inputBox.DragEnter += OnFileDragEnter;
         _inputBox.DragLeave += OnFileDragLeave;
         _inputBox.DragDrop += OnFileDragDrop;
+        _inputShell = new RoundedPanel
+        {
+            Dock = DockStyle.Fill,
+            Height = 42,
+            BackColor = UiTheme.SurfaceSoft,
+            BorderColor = UiTheme.Border,
+            BorderWidth = 1f,
+            CornerRadius = 12,
+            Padding = new Padding(12, 8, 12, 5),
+            Margin = new Padding(0, 0, 0, 0)
+        };
+        _inputShell.Controls.Add(_inputBox);
         _selectButton = UiTheme.SecondaryButton("选择文件…");
         _selectButton.Name = "btnSelectFile";
         _selectButton.AccessibleName = "选择文件";
-        _selectButton.Width = 112;
+        _selectButton.ForeColor = Color.FromArgb(23, 83, 108);
+        _selectButton.Font = UiTheme.Ui(10f, FontStyle.Bold);
+        _selectButton.Width = 122;
+        _selectButton.Height = 40;
         _selectButton.Dock = DockStyle.Fill;
         _selectButton.Margin = new Padding(10, 0, 0, 0);
         _selectButton.Click += (_, _) => ChooseFile();
@@ -133,40 +235,94 @@ public sealed class MainForm : Form
         };
         inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        inputRow.Controls.Add(_inputBox, 0, 0);
+        inputRow.Controls.Add(_inputShell, 0, 0);
         inputRow.Controls.Add(_selectButton, 1, 0);
-        content.Controls.Add(inputRow, 0, 1);
+        contentLayout.Controls.Add(inputRow, 0, 2);
 
-        var outputLabel = UiTheme.TextLabel("默认导出位置（导出时可更改保存路径）", UiTheme.Ui(10f, FontStyle.Bold), UiTheme.Ink, 6);
+        var outputLabel = UiTheme.TextLabel("2. 默认导出位置（导出时可更改保存路径）", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
         outputLabel.Margin = new Padding(0, 18, 0, 6);
-        content.Controls.Add(outputLabel, 0, 2);
+        contentLayout.Controls.Add(outputLabel, 0, 3);
 
         _outputBox = CreatePathBox("输出文件路径");
         _outputBox.Name = "txtOutputPath";
-        content.Controls.Add(_outputBox, 0, 3);
+        _outputBox.BackColor = UiTheme.SurfaceSoft;
+        var outputShell = new RoundedPanel
+        {
+            Dock = DockStyle.Fill,
+            Height = 42,
+            BackColor = UiTheme.SurfaceSoft,
+            BorderColor = UiTheme.Border,
+            BorderWidth = 1f,
+            CornerRadius = 12,
+            Padding = new Padding(12, 8, 12, 5),
+            Margin = new Padding(0, 0, 0, 0)
+        };
+        outputShell.Controls.Add(_outputBox);
+        contentLayout.Controls.Add(outputShell, 0, 4);
 
         _hintLabel = new Label
         {
-            AutoSize = true,
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            Height = 30,
             Visible = false,
-            Margin = new Padding(0, 8, 0, 0),
-            Padding = new Padding(6, 3, 6, 3),
-            Font = UiTheme.Ui(9.5f, FontStyle.Bold),
+            Margin = new Padding(0, 9, 0, 0),
+            Padding = new Padding(12, 0, 0, 0),
+            Font = UiTheme.Ui(9f, FontStyle.Bold),
             BackColor = UiTheme.SuccessBg,
-            ForeColor = UiTheme.Success
+            ForeColor = UiTheme.Success,
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true,
+            UseMnemonic = false
         };
         _hintLabel.Name = "lblOutputHint";
-        content.Controls.Add(_hintLabel, 0, 4);
-        root.Controls.Add(content, 0, 1);
+        UiTheme.RoundControl(_hintLabel, 10);
+        contentLayout.Controls.Add(_hintLabel, 0, 5);
 
-        // 状态区
-        _statusPanel = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.InfoBg, Margin = Padding.Empty };
+        var gentleTip = new Label
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = false,
+            Height = 38,
+            Text = "温馨提示：确认修改只在内存中完成，不会写盘；退出修改报告后点击“导出后处理文件”才会保存副本。",
+            Font = UiTheme.Ui(8.8f),
+            ForeColor = UiTheme.Muted,
+            BackColor = UiTheme.SurfaceSoft,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(14, 0, 10, 0),
+            Margin = new Padding(0, 12, 0, 0),
+            AutoEllipsis = true,
+            UseMnemonic = false
+        };
+        UiTheme.RoundControl(gentleTip, 12);
+        contentLayout.Controls.Add(gentleTip, 0, 7);
+        card.Controls.Add(contentLayout);
+        contentHost.Controls.Add(card);
+        root.Controls.Add(contentHost, 0, 1);
+
+        // 圆角状态条：图标、状态文案与进度条。
+        var statusHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UiTheme.Background,
+            Padding = new Padding(26, 0, 26, 8),
+            Margin = Padding.Empty
+        };
+        _statusPanel = new RoundedPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UiTheme.InfoBg,
+            BorderColor = Color.FromArgb(206, 224, 236),
+            BorderWidth = 1f,
+            CornerRadius = 14,
+            Margin = Padding.Empty
+        };
         var statusLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 3,
             RowCount = 1,
-            Padding = new Padding(24, 0, 24, 0),
+            Padding = new Padding(18, 0, 18, 0),
             BackColor = Color.Transparent,
             Margin = Padding.Empty
         };
@@ -178,11 +334,11 @@ public sealed class MainForm : Form
         {
             AutoSize = true,
             Text = "●",
-            Font = UiTheme.Ui(11f),
+            Font = UiTheme.Ui(10.5f),
             ForeColor = UiTheme.Muted,
             BackColor = Color.Transparent,
             Anchor = AnchorStyles.None,
-            Margin = new Padding(0, 0, 8, 0)
+            Margin = new Padding(0, 0, 10, 0)
         };
         _statusLabel = new Label
         {
@@ -191,7 +347,8 @@ public sealed class MainForm : Form
             Font = UiTheme.Ui(9.5f, FontStyle.Bold),
             ForeColor = UiTheme.Ink,
             BackColor = Color.Transparent,
-            Anchor = AnchorStyles.Left
+            Anchor = AnchorStyles.Left,
+            UseMnemonic = false
         };
         _statusLabel.Name = "lblStatus";
         _statusLabel.AccessibleName = "处理状态";
@@ -208,40 +365,38 @@ public sealed class MainForm : Form
         statusLayout.Controls.Add(_statusLabel, 1, 0);
         statusLayout.Controls.Add(_progressBar, 2, 0);
         _statusPanel.Controls.Add(statusLayout);
-        root.Controls.Add(_statusPanel, 0, 2);
+        statusHost.Controls.Add(_statusPanel);
+        root.Controls.Add(statusHost, 0, 2);
 
-        // 操作区
-        var footer = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Background, Margin = Padding.Empty };
+        // 底部操作条：左侧是修改，右侧“导出后处理文件”紧邻“退出”。
+        var footer = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Surface, Margin = Padding.Empty };
+        footer.Paint += (_, e) =>
+        {
+            using var pen = new Pen(UiTheme.CardBorder, 1f);
+            e.Graphics.DrawLine(pen, 0, 0, footer.ClientSize.Width, 0);
+        };
         var footerLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
             RowCount = 1,
-            Padding = new Padding(26, 8, 26, 16),
+            Padding = new Padding(26, 16, 26, 16),
             BackColor = Color.Transparent,
             Margin = Padding.Empty
         };
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         _renameButton = UiTheme.PrimaryButton("修改门板名称");
         _renameButton.Name = "btnRenameDoors";
         _renameButton.AccessibleName = "修改门板名称";
-        _renameButton.Width = 170;
-        _renameButton.Height = 40;
-        _renameButton.Margin = new Padding(0, 0, 0, 0);
+        _renameButton.Width = 174;
+        _renameButton.Height = 44;
+        _renameButton.Margin = new Padding(0);
         _renameButton.Click += async (_, _) => await ModifyNamesAsync();
-
-        _exportButton = UiTheme.PrimaryButton("导出后处理文件");
-        _exportButton.Name = "btnExportFile";
-        _exportButton.AccessibleName = "导出后处理文件";
-        _exportButton.Width = 188;
-        _exportButton.Height = 40;
-        _exportButton.Margin = new Padding(8, 0, 0, 0);
-        _exportButton.Click += async (_, _) => await ExportAsync();
 
         var footerNote = new Label
         {
@@ -249,21 +404,31 @@ public sealed class MainForm : Form
             Text = "确认修改不落盘；导出后处理文件才写入副本。",
             Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
-            BackColor = UiTheme.Background,
+            BackColor = Color.Transparent,
             Anchor = AnchorStyles.Left,
-            Margin = new Padding(18, 0, 10, 0)
+            Margin = new Padding(20, 0, 12, 0),
+            UseMnemonic = false
         };
+
+        _exportButton = UiTheme.PrimaryButton("导出后处理文件");
+        _exportButton.Name = "btnExportFile";
+        _exportButton.AccessibleName = "导出后处理文件";
+        _exportButton.Width = 190;
+        _exportButton.Height = 44;
+        _exportButton.Margin = new Padding(0);
+        _exportButton.Click += async (_, _) => await ExportAsync();
 
         _exitButton = UiTheme.SecondaryButton("退出");
         _exitButton.Name = "btnExit";
         _exitButton.AccessibleName = "退出";
-        _exitButton.Width = 88;
-        _exitButton.Height = 40;
-        _exitButton.Margin = new Padding(0, 0, 0, 0);
+        _exitButton.Width = 92;
+        _exitButton.Height = 44;
+        _exitButton.Margin = new Padding(10, 0, 0, 0);
         _exitButton.Click += (_, _) => Close();
+
         footerLayout.Controls.Add(_renameButton, 0, 0);
-        footerLayout.Controls.Add(_exportButton, 1, 0);
-        footerLayout.Controls.Add(footerNote, 2, 0);
+        footerLayout.Controls.Add(footerNote, 1, 0);
+        footerLayout.Controls.Add(_exportButton, 2, 0);
         footerLayout.Controls.Add(_exitButton, 3, 0);
         footer.Controls.Add(footerLayout);
         root.Controls.Add(footer, 0, 3);
@@ -286,7 +451,8 @@ public sealed class MainForm : Form
         BackColor = UiTheme.Surface,
         ForeColor = UiTheme.Ink,
         Font = UiTheme.Ui(10f),
-        BorderStyle = BorderStyle.FixedSingle,
+        BorderStyle = BorderStyle.None,
+        AutoSize = false,
         Dock = DockStyle.Fill,
         Margin = new Padding(0, 0, 0, 0),
         ShortcutsEnabled = true,
@@ -313,17 +479,26 @@ public sealed class MainForm : Form
             return;
         }
         e.Effect = DragDropEffects.Copy;
-        _inputBox.BackColor = UiTheme.InfoBg;
+        SetInputHighlight(true);
     }
 
     private void OnFileDragLeave(object? sender, EventArgs e)
     {
-        _inputBox.BackColor = UiTheme.Surface;
+        SetInputHighlight(false);
+    }
+
+    private void SetInputHighlight(bool active)
+    {
+        var back = active ? UiTheme.InfoBg : UiTheme.SurfaceSoft;
+        _inputBox.BackColor = back;
+        _inputShell.BackColor = back;
+        _inputShell.BorderColor = active ? Color.FromArgb(112, 174, 192) : UiTheme.Border;
+        _inputShell.Invalidate();
     }
 
     private void OnFileDragDrop(object? sender, DragEventArgs e)
     {
-        _inputBox.BackColor = UiTheme.Surface;
+        SetInputHighlight(false);
         if (_busy)
         {
             e.Effect = DragDropEffects.None;

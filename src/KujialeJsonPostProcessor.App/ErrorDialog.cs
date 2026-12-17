@@ -37,12 +37,19 @@ public sealed class ErrorDialog : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
 
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Error, Margin = Padding.Empty };
+        var header = new GradientPanel
+        {
+            Dock = DockStyle.Fill,
+            GradientStart = Color.FromArgb(109, 28, 38),
+            GradientEnd = Color.FromArgb(177, 52, 63),
+            Margin = Padding.Empty
+        };
+        UiTheme.PaintHeaderArt(header, Color.FromArgb(255, 178, 178));
         var title = new Label
         {
             AutoSize = true,
             Text = "! 处理已停止",
-            Font = UiTheme.Ui(18f, FontStyle.Bold),
+            Font = UiTheme.Ui(20f, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = Color.Transparent,
             Location = new Point(26, 11)
