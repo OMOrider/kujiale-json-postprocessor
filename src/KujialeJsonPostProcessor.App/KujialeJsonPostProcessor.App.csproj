@@ -8,8 +8,8 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>酷家乐JSON后处理</AssemblyName>
     <RootNamespace>KujialeJsonPostProcessor.App</RootNamespace>
-    <Version>1.4.0</Version>
-    <FileVersion>1.4.0.0</FileVersion>
+    <Version>1.5.0</Version>
+    <FileVersion>1.5.0.0</FileVersion>
     <AssemblyTitle>酷家乐JSON后处理</AssemblyTitle>
     <Product>酷家乐JSON后处理</Product>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

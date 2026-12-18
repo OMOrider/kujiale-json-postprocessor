@@ -61,7 +61,8 @@ internal static class Program
             else
                 Skip("Old-layout reference compatibility: ignoreParameters still accepted", "需私有旧版参考");
             Test("Dual location: active parameters.name and old ignoreParameters both hit", TestDualLocation);
-            Test("Child matching negative cases: openDirection/simpleName/const do not hit", TestChildNegativeCases);
+            Test("Child negative cases: bare openDirection/simpleName/const do not hit", TestChildNegativeCases);
+            Test("v1.5 fallback: active openDirection+开门方向 hits only without KMFX", TestOpenDirectionFallback);
             Test("ignored flag (true/false/missing/wrong type) does not affect business", TestIgnoredFlag);
             Test("Parent search recursive at arbitrary depth", TestNestedParent);
             Test("Parent requires prodCatId==498 and parameters.simpleName==KMFX", TestParentFilters);
@@ -92,9 +93,9 @@ internal static class Program
             foreach (var f in _failures) Console.Error.WriteLine(f);
             return 1;
         }
-        if (hasPrivateSample && _passed + _skipped != 24)
+        if (hasPrivateSample && _passed + _skipped != 25)
         {
-            Console.Error.WriteLine("ERROR: full private regression must execute exactly 24 tests.");
+            Console.Error.WriteLine("ERROR: full private regression must execute exactly 25 tests.");
             return 1;
         }
         return 0;
@@ -508,6 +509,58 @@ internal static class Program
         AssertSummary(r, 6, 1, 5, 0, 0, 0, 0, 0);
         AssertTrue(r.Targets.Count == 0, "no targets");
         AssertByteEqual(input, File.ReadAllBytes(r.OutputPath), "no-match output identical");
+    }
+
+    private static JsonObject OpenDirectionAlias(string value)
+    {
+        return new JsonObject
+        {
+            ["name"] = "openDirection",
+            ["displayName"] = "开门方向",
+            ["simpleName"] = null,
+            ["value"] = value
+        };
+    }
+
+    private static void TestOpenDirectionFallback()
+    {
+        string dir = NewCase("open_direction_fallback");
+        var left = Child("c1", "旧名称左", parameters: Arr(OpenDirectionAlias("0")));
+        var right = Child("c2", "旧名称右", parameters: Arr(OpenDirectionAlias("1.0")));
+        var wrongDisplay = Child("c3", "不可命中显示名", parameters: Arr(new JsonObject { ["name"] = "openDirection", ["displayName"] = "其他名称", ["value"] = "2" }));
+        // 同时存在 KMFX 时，仍以 KMFX 为主来源；不能把 openDirection 混入造成冲突。
+        var primaryWins = Child("c4", "需要下开", parameters: Arr(OpenDirectionAlias("0"), KmfEntry("3")));
+        var middle = Child("c5", "中间件(门板五金组合)", parameters: Arr(OpenDirectionAlias("4")));
+        // ignoreParameters 中的同名字段不属于回退入口，只有 active parameters[] 才可回退。
+        var ignoredAlias = Child("c6", "不可命中忽略区", ignoreParameters: Arr(OpenDirectionAlias("2")));
+        byte[] input = RootBytes(Parent("p", Arr(left, right, wrongDisplay, primaryWins, middle, ignoredAlias)));
+        var r = ProcessBytes(dir, "input.json", input);
+        AssertSummary(r, 7, 1, 6, 4, 1, 3, 3, 0);
+        AssertEqual(3, r.Targets.Count, "fallback targets");
+        AssertEqual("c1", r.Targets[0].ChildId, "fallback left id");
+        AssertEqual("左开门板", r.Targets[0].NewModelName, "fallback left mapping");
+        AssertEqual("parameters[0].openDirection", r.Targets[0].KmfSource, "fallback left source");
+        AssertEqual("0", r.Targets[0].KmfRawValue, "fallback left raw");
+        AssertEqual("c2", r.Targets[1].ChildId, "fallback right id");
+        AssertEqual("右开门板", r.Targets[1].NewModelName, "fallback right mapping");
+        AssertEqual(1, r.Targets[1].KmfIntegerValue, "fallback normalized 1.0");
+        AssertEqual("parameters[0].openDirection", r.Targets[1].KmfSource, "fallback right source");
+        AssertEqual("c4", r.Targets[2].ChildId, "primary KMFX still target id");
+        AssertEqual("下开门板", r.Targets[2].NewModelName, "primary KMFX wins over openDirection");
+        AssertEqual("parameters[1].name", r.Targets[2].KmfSource, "primary KMFX source unchanged");
+        AssertEqual("c5", r.Excluded[0].ChildId, "middle excluded after fallback hit");
+        byte[] outBytes = File.ReadAllBytes(r.OutputPath);
+        string outText = Encoding.UTF8.GetString(outBytes);
+        AssertContains("左开门板", outText, "fallback output left");
+        AssertContains("右开门板", outText, "fallback output right");
+        AssertContains("下开门板", outText, "fallback output primary");
+        AssertTrue(!outText.Contains("旧名称左", StringComparison.Ordinal), "fallback old left replaced");
+        AssertTrue(outText.Contains("不可命中显示名", StringComparison.Ordinal), "wrong displayName untouched");
+        AssertTrue(outText.Contains("不可命中忽略区", StringComparison.Ordinal), "ignoreParameters alias untouched");
+
+        string badDir = NewCase("open_direction_fallback_invalid");
+        var bad = Child("c-bad", "旧名称", parameters: Arr(OpenDirectionAlias("5")));
+        AssertFailClosed(badDir, RootBytes(Parent("p", Arr(bad))), "校验目标 KMFX", "无效");
     }
 
     private static void TestIgnoredFlag()

@@ -328,7 +328,7 @@ public sealed class ScreeningReportForm : Form
             UiTheme.Column("newName", "计划新 modelName", 142),
             UiTheme.Column("kmfRaw", "KMFX 原值", 92, DataGridViewContentAlignment.MiddleCenter),
             UiTheme.Column("kmfInt", "KMFX 整数值", 82, DataGridViewContentAlignment.MiddleCenter),
-            UiTheme.Column("kmfSource", "KMFX 位置", 174),
+            UiTheme.Column("kmfSource", "KMFX 位置", 220),
             UiTheme.Column("parentName", "父模型名称", 132),
             UiTheme.Column("parentPath", "父模型路径", 230),
             UiTheme.Column("parentId", "父模型 id", 252),

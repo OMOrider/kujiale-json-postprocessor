@@ -438,6 +438,7 @@ public static class JsonPostProcessor
     }
 
     /// <summary>BR-03 双位置兼容：合并 parameters[] 与 ignoreParameters[] 中 name=="KMFX" 的项。</summary>
+    /// <summary>v1.5：若两种 KMFX 字段都未命中，则只对直接子件的 active parameters[] 尝试旧语义的 openDirection 回退。</summary>
     private static List<KmfMatch> FindKmfMatches(ModelNode child)
     {
         var matches = new List<KmfMatch>();
@@ -456,6 +457,30 @@ public static class JsonPostProcessor
                         ParameterObject = p,
                         Location = collection + "[" + i + "].name"
                     });
+            }
+        }
+
+        // v1.5 新格式兼容：部分样本的子门板不再带 name=="KMFX"，而只在 active parameters[] 中带：
+        // name=="openDirection" + displayName=="开门方向" + 字符串 value。
+        // 只有完全没有 KMFX 命中时才回退，避免改变旧样本的命中数量、来源与冲突校验。
+        if (matches.Count > 0) return matches;
+
+        var activeParameters = GetOptionalObjectArray(child, "parameters");
+        if (activeParameters is null) return matches;
+        for (int i = 0; i < activeParameters.Count; i++)
+        {
+            RawJsonObject p = activeParameters[i];
+            if (p.Get("name") is RawJsonString aliasName && aliasName.Value == "openDirection"
+                && p.Get("displayName") is RawJsonString aliasDisplay && aliasDisplay.Value == "开门方向")
+            {
+                matches.Add(new KmfMatch
+                {
+                    Collection = "parameters",
+                    Index = i,
+                    ParameterObject = p,
+                    // 明确标注是回退来源，报告里不会把它误报成原生的 name=="KMFX"。
+                    Location = $"parameters[{i}].openDirection"
+                });
             }
         }
         return matches;

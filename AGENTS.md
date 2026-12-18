@@ -1,21 +1,22 @@
 # AGENTS.md — 给后续 agent 的接手说明
 
-> 更新时间：2026-12-17　当前版本：**v1.4.0**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互；v1.4.0 仅 UI 重排美化）。
-> 修改前读完本文件，再读 [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md)、[docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md)、[README.md](README.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)。用户新的明确要求优先；改完行为同步版本号、测试与文档。
+> 更新时间：2026-12-18　当前版本：**v1.5.0**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互 + v1.4 UI 重排美化；v1.5.0 为子件 openDirection 回退兼容增量）。
+> 修改前读完本文件，再读 [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md)、[docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md)、[docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md)、[README.md](README.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)。用户新的明确要求优先；改完行为同步版本号、测试与文档。
 
 ## 1. 项目是什么
 
 - 公开仓库：<https://github.com/OMOrider/kujiale-json-postprocessor>，Windows x64 的 C# / .NET 8 WinForms 自包含单 exe：**酷家乐JSON后处理**，MIT License。
-- 绑定业务：主树递归合格父模型（prodCatId == 498 且主 parameters[].simpleName == "KMFX"），只看其直接 subModels；子件合并 parameters[].name == "KMFX" 与 ignoreParameters[].name == "KMFX"（ignored 不影响），先排除 modelName 含“中间件”，余下按 KMFX 0/1/2/3/4 映射左/右/上/下开门板、平板门，只改目标 modelName 的原始 UTF-8 字节区间。
+- 绑定业务：主树递归合格父模型（prodCatId == 498 且主 parameters[].simpleName == "KMFX"），只看其直接 subModels；子件主命中合并 parameters[].name == "KMFX" 与 ignoreParameters[].name == "KMFX"（ignored 不影响）。**v1.5 零主命中回退**：仅当两种 name==KMFX 都未命中时，才取该直接子件 active parameters[] 中同时满足 name=="openDirection" + displayName=="开门方向" 的项；若已有任一 KMFX 则 openDirection 不入候选。回退的 value 同校验、同 0..4 映射、先排除中间件，KmfSource 标为 `parameters[i].openDirection`。只改目标 modelName 的原始 UTF-8 字节区间。
 - 原输入只读；原文 patch 保留 BOM/空白/转义/数字写法。零命中正常；失败 fail-closed 不留临时；默认输出同目录“后处理-<原名>.json”，原名已带前缀仍再加一次。
-- 用户确认的 **v1.3 交互（v1.4 原样保留）**：主窗口只见 “修改门板名称”“导出后处理文件” 两个操作按钮。载入后只修改可用。点修改 → 只读 ScreenFile → 自动弹“筛选报告 — 待确认修改”（取消 / 确认修改）。**确认修改不落盘**：按筛选 input SHA-256 守卫，PrepareModification 在内存生成/复核；自动弹“修改报告 — 已完成，尚未导出”（已写入文件：否）。点“退出”只关报告，回主窗导出按钮启用且聚焦。**导出是唯一写盘步骤**：SaveFileDialog 可改路径，已有目标程序 Yes/No 确认默认否，ExportPrepared 临时写入+复核+原子移动；成功后 _prepared 保留，**允许重复导出**同结果到同一/其他路径，失败也保留可重试。重新选文件或确认新修改才清旧结果。详见 docs/06。
+- 用户确认的 **v1.3 交互（v1.4/v1.5 原样保留）**：主窗口只见 “修改门板名称”“导出后处理文件” 两个操作按钮。载入后只修改可用。点修改 → 只读 ScreenFile → 自动弹“筛选报告 — 待确认修改”（取消 / 确认修改）。**确认修改不落盘**：按筛选 input SHA-256 守卫，PrepareModification 在内存生成/复核；自动弹“修改报告 — 已完成，尚未导出”（已写入文件：否）。点“退出”只关报告，回主窗导出按钮启用且聚焦。**导出是唯一写盘步骤**：SaveFileDialog 可改路径，已有目标程序 Yes/No 确认默认否，ExportPrepared 临时写入+复核+原子移动；成功后 _prepared 保留，**允许重复导出**同结果到同一/其他路径，失败也保留可重试。重新选文件或确认新修改才清旧结果。详见 docs/06。
 
 ## 2. 必读文档/结构
 
 | 文档 | 用途 |
 |---|---|
 | [README.md](README.md) | 对外功能、构建/测试命令、当前 exe 哈希 |
-| [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | **当前 UI 增量（最重要）**：按钮位置、主题、截图/最终哈希/实测 |
+| [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | **当前规则增量（最重要）**：新格式根因、零主命中回退、4 目标基线、最终 exe/实测 |
+| [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | 当前 UI 布局/主题（v1.5 沿用；仅位置列宽174→220）；其20/24与v1.4哈希为历史 |
 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | v1.3 行为基线：API、状态机、GUI 实测（v1.4 原样保留） |
 | [docs/02_界面流程与原型.md](docs/02_界面流程与原型.md) | v1.3 行为状态机；§3 线框旧视觉，当前视觉见 07 |
 | [docs/01_需求规格.md](docs/01_需求规格.md) | 规则基线 + 顶部 v1.3/v1.4 覆盖条款（下文旧段落为历史） |
@@ -36,7 +37,7 @@ src/KujialeJsonPostProcessor.App/
   ErrorDialog.cs     fail-closed 错误窗
   UiTheme.cs         配色/字体/圆角按钮/RoundedPanel/GradientPanel/PaintHeaderArt/StyleGrid
 tests/KujialeJsonPostProcessor.Tests/Program.cs
-  自写 console harness；无参通用 20（4 skip）；传两参跑私有完整 24
+  自写 console harness；无参通用 21（4 skip）；传两参跑私有完整 25
 ```
 
 ## 3. Core 入口（现行）
@@ -53,9 +54,9 @@ tests/KujialeJsonPostProcessor.Tests/Program.cs
 ### 4.1 业务规则（v1.1 基线）
 - 主 paramModel 树递归 subModels；不处理 boolInterferenceModels/customAuxiliaries 等。
 - 合格父：prodCatId 数值==498 且主 parameters[].simpleName=="KMFX"；不要按 name 找父。
-- 直接子件才看 parameters[].name 与 ignoreParameters[].name 等于 KMFX；不把 simpleName/openDirection 当子命中；ignored 四态都不影响命中/值校验。
+- 直接子件主命中只看 parameters[].name 与 ignoreParameters[].name 等于 KMFX；不凭 simpleName 命中。**v1.5 窄回退**：仅当主命中数为0时，再看直接子件 active parameters[] 的 name=="openDirection" && displayName=="开门方向"（ignored 不影响，仅限 active；值同归一化/映射/失败安全）。有 KMFX 时绝不加入 openDirection，旧样本输出/计数/来源/冲突判定保持不变。
 - modelName 包含“中间件”(Ordinal) 先排除，再对剩余目标校验 KMFX；排除项无效值不让整单失败。归一化接受整数0..4（“4.0”/“2e0”/“+3”/“-0.0”等），无效/冲突报错，双位置同值重复接受。固定映射不改。只改目标 modelName。
-- 不用下标/ID 固定样本；汇总数字来自本次数据（回归基线366/10/16/12/6/6/5/1）。
+- 不用下标/ID 固定样本；汇总数字来自本次数据。v1.1 旧金标准基线 366/10/16/12/6/6/5/1 完全无回归；v1.5 新格式私有基线 86/4/8/8/4/4/4/0（含4回退目标）。
 
 ### 4.2 字节与失败安全
 - 禁止整份 JSON 重序列化回写；RawJson 原始字节区间只 patch 变化的目标 modelName 字面量。
@@ -76,7 +77,7 @@ tests/KujialeJsonPostProcessor.Tests/Program.cs
 - 主窗 ClientSize 1000×650、MinimumSize 860×610；GradientPanel 品牌头(“K”徽标/标题21pt/副标题/右上圆角徽章 KMFX·门板方向)、圆角主卡片(Corner22)、流程条、圆角只读路径框 `_inputShell`（拖入高亮仍同时设 _inputBox/_inputShell BackColor与边框）、圆角 hint/状态条、白底 footer。
 - 三对话框头部统一 GradientPanel：筛选蓝青、修改报告绿、错误红；标题20pt；两报告汇总卡为 RoundedPanel（Corner12,BorderWidth1）。UiTheme 的 RoundControl 用 Region 修圆，不改 business。
 - 必保控件 Name/AccessibleName/文字语义：txtInputPath/txtOutputPath/btnSelectFile/btnRenameDoors/btnExportFile/btnExit/lblStatus/lblOutputHint；_inputShell 仅视觉壳，TextBox 仍可复制/拖放。
-- 改 UI 后必须重新截屏检查初始/载入/筛选报告/修改未导出/退出后/导出成功/错误/最小宽度；视觉实测私有证据只放仓库外 `验收记录/v1.4/`。
+- 改 UI 后必须重新截屏检查初始/载入/筛选报告/修改未导出/退出后/导出成功/错误/最小宽度；视觉实测私有证据只放仓库外 `验收记录/v1.4/`（v1.5 新截图/日志在 `验收记录/v1.5/`）。v1.5 为来源可读把两报告 KMFX 位置列 174→220，不要把来源标签改回会被裁切的长格式。
 
 ## 5. 构建/测试/发布
 
@@ -85,10 +86,10 @@ tests/KujialeJsonPostProcessor.Tests/Program.cs
 ```powershell
 dotnet build src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release
 dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release
-# 预期公开：RESULT: passed=20 failed=0 skipped=4
+# 预期公开：RESULT: passed=21 failed=0 skipped=4
 # 私有完整（仅本地有私有样本和旧版参考时，不要把文件/路径写进仓库）：
 dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release -- "<private-sample.json>" "<archived-v1.0-reference.json>"
-# 预期完整：RESULT: passed=24 failed=0 skipped=0
+# 预期完整：RESULT: passed=25 failed=0 skipped=0
 dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release -r win-x64 --self-contained true -o release
 ```
 
@@ -98,14 +99,14 @@ dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csp
 
 ## 6. 没做完别冒称
 
-- v1.3/v1.4 未重做真实鼠标从资源管理器拖拽（沿用 v1.2 拖放入口/事件验证），未在第二台干净机/断网复测，无代码签名。v1.4 是 UI-only 改动，未重新做覆盖确认复测（v1.3 已覆盖，逻辑未改）；最终导出仅验证一个新临时路径成功。
+- v1.3/v1.4 未重做真实鼠标从资源管理器拖拽（沿用 v1.2 拖放入口/事件验证），未在第二台干净机/断网复测，无代码签名。v1.4 是 UI-only 改动，未重新做覆盖确认复测（v1.3 已覆盖，逻辑未改）；v1.5 仅规则兼容+列宽，沿用上述残余；最终导出验证到私有参考路径成功。
 - 过期输入只在 PrepareModification 单测合成 fixture 验证；未在 GUI 手工制造过期输入。输出和确认不要宣称超出这些验证的范围。
 - 私有样本、真实客户名/路径、完整参考 JSON、截图、日志不入公开仓库。仓库外的私有验收资料只用于本地；不复制不链接进 docs。对将提交文件 grep 敏感路径后再 commit。
 
-## 7. 当前交付事实（2026-12-17 v1.4.0）
+## 7. 当前交付事实（2026-12-18 v1.5.0）
 
-- 功能改动完成后 commit 到 main，最终 commit hash 用 git log -1 查看（勿依赖文档写死的当前值）。公开仓库仅这些源文件/合成测试/脱敏文档；release 与私料被忽略。
-- 最终 v1.4.0 发布 exe（仅本地 release，不入 Git）：62,644,623 字节，SHA-256 ae11023007b27cb6f604a25b62c1e6255c431b030a8d9d6fc5a4f18f31355438；FileVersion 1.4.0.0 / ProductVersion 1.4.0。
-- 自动化：公开 20 passed / 0 failed / 4 skipped；私有完整 24 passed / 0 failed / 0 skipped；Release 构建 0 warning / 0 error（UI-only 改动后重跑，Core/tests 未改）。
-- v1.4.0 真实 GUI（最终 release 单 exe，对原始样本只读）：主窗仅两操作按钮，初始两按钮灰；载入只修改可用；点修改→蓝青渐变“筛选报告 — 待确认修改”8卡/6目标/6排除；确认→绿渐变“修改报告 — 已完成，尚未导出”（已写入文件：否，8汇总 366/10/16/12/6/6/5/1）；确认前后输入与原目录既有输出大小/SHA/mtime均不变、无 tmp；退出后主窗右下“导出后处理文件”亮起、默认聚焦并紧邻“退出”；导出到独立临时路径成功 5719061 字节 SHA 0eb23d447781e1cebd3afe30639907679b46d4fb32fdf20bf877b4038d6889ca；缩至最小 846×603 外框截图无裁切；临时坏 JSON 出错红渐变窗仍 fail-closed。私有证据在仓库外 `验收记录/v1.4/`（9张截图+2测试日志+验收摘要）。
-- 上一代 v1.3.0（历史）：commit dd42954；exe 62,640,876 字节 SHA a439fff6…；行为 v1.4 原样保留。v1.2.0（历史）：commit47765a3 拖放/筛选门板两步；不要回退。
+- 功能改动完成后 commit 到 main，最终 commit hash 用 git log -1 查看（勿依赖文档写死当前值）。公开仓库仅源文件/合成测试/脱敏文档；release 与私料被忽略。
+- 最终 v1.5.0 发布 exe（仅本地 release，不入 Git）：62,644,847 字节，SHA-256 `4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758`；FileVersion 1.5.0.0 / ProductVersion 1.5.0。
+- 自动化：公开 21 passed / 0 failed / 4 skipped；私有完整 25 passed / 0 failed / 0 skipped；Release 0 warning / 0 error。新增 `v1.5 fallback: active openDirection+开门方向 hits only without KMFX` 为公开通用用例；完整模式旧24项全无回归。
+- 真实 v1.5 新格式 GUI（最终 release，对 2026-12-18 私有新格式样本只读）：载入→修改→筛选确认（8卡86/4/8/8/4/4/4/0，4行目标全待改名，来源 parameters[13].openDirection / parameters[9].openDirection，列加宽后完整）→确认→未导出报告（已写入：否；4行目标新名左/右/左/右，全已修改）→退出→导出到私有参考 `参考输出/v1.5/后处理-参考输出.json` 成功：1,499,818字节 SHA64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a；原输入1,499,829字节 SHA a2644661…b448 及既有默认输出hash/mtime/size不变，无tmp。证据 `验收记录/v1.5/`（7张截图+2测试日志+摘要/真实验证输出）。
+- 旧版历史：v1.4.0 exe 62,644,623 / ae110230…，commit442040a（UI改版）；v1.3.0 62,640,876/a439fff6…、commit dd42954（内存确认/显式导出）；v1.2.0 47765a3。不要回退 v1.4 按钮位置/圆角主题或 v1.3 状态机。
