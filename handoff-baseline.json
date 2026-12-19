@@ -2,25 +2,25 @@
   "schemaVersion": 1,
   "preparedOn": "2026-12-19",
   "product": "酷家乐JSON后处理",
-  "version": "1.5.0",
-  "verifiedCodeCommit": "20b9a7445c2069700c2e50cb36ca6199fef4dd9e",
+  "version": "1.5.1",
+  "verifiedCodeCommit": "5b6ae380ea2227b264e1e6580832d8e5864a5cb2",
   "release": {
     "relativePath": "release/酷家乐JSON后处理.exe",
-    "bytes": 62644847,
-    "sha256": "4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758",
-    "fileVersion": "1.5.0.0",
-    "productVersion": "1.5.0",
+    "bytes": 66374856,
+    "sha256": "eeb067ff18ff2034b7af02dede025c4b07c115ebb61457e6a66827ead017f0cc",
+    "fileVersion": "1.5.1.0",
+    "productVersion": "1.5.1",
     "ignoredByGit": true
   },
   "tests": {
     "publicSuite": {
-      "passed": 21,
+      "passed": 26,
       "failed": 0,
       "skipped": 4,
       "mode": "no arguments; synthetic only"
     },
     "privateFullSuite": {
-      "passed": 25,
+      "passed": 30,
       "failed": 0,
       "skipped": 0,
       "mode": "two path arguments: legacy real sample + archived v1.0 reference"
@@ -77,9 +77,12 @@
     "real mouse drag-and-drop from Explorer by a human (only synthetic event probe in v1.2)",
     "second clean machine / offline run",
     "code signing",
-    "GUI manual stale-input scenario (covered by unit tests)"
+    "GUI manual stale-input scenario (covered by unit tests)",
+    "v1.5.1 private full regression was not rerun because no private fixtures were supplied",
+    "v1.5.1 published exe interactive launch was blocked by a Windows SmartScreen scan; no main window or extracted bundle was observed"
   ],
   "requiredFiles": [
+    ".github/workflows/build-and-test.yml",
     "HANDOFF.md",
     "handoff-baseline.json",
     "AGENTS.md",
@@ -96,7 +99,10 @@
     "docs/06_v1.3_确认不落盘与重复导出.md",
     "docs/07_v1.4_界面重排与美化.md",
     "docs/08_v1.5_openDirection回退兼容.md",
+    "docs/09_v1.5.1_安全与发布加固.md",
     "src/KujialeJsonPostProcessor.Core/PostProcessor.cs",
+    "src/KujialeJsonPostProcessor.Core/ExactNumberParser.cs",
+    "src/KujialeJsonPostProcessor.Core/FileIdentityGuard.cs",
     "src/KujialeJsonPostProcessor.Core/RawJson.cs",
     "src/KujialeJsonPostProcessor.Core/Models.cs",
     "src/KujialeJsonPostProcessor.Core/AssemblyInfo.cs",

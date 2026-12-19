@@ -1,6 +1,6 @@
 # HANDOFF — 新 Agent 接手启动卡
 
-> 最后整理：2026-12-19（含 README 视觉重设计）　代码基线：**v1.5.0**　已验证代码提交：`20b9a7445c2069700c2e50cb36ca6199fef4dd9e`。之后若有只改文档/交接材料的提交，当前 HEAD 用 `git log -1` 查。
+> 最后整理：2026-12-19（v1.5.1 安全与发布加固）　代码基线：**v1.5.1**　已验证代码提交：`5b6ae380ea2227b264e1e6580832d8e5864a5cb2`。之后若有只改文档/交接材料的提交，当前 HEAD 用 `git log -1` 查。
 > 本文是接手入口；完整约束仍以 [AGENTS.md](AGENTS.md) 为准。用户的新要求 > 仓库内现行规则/测试/代码 > 历史文档。若不同来源矛盾，先停下向用户报告，不要凭印象猜。
 
 ## 0. 先记住这 8 条
@@ -11,7 +11,7 @@
 - 匹配父：主 paramModel 树递归，`prodCatId == 498` 且主 `parameters[].simpleName == "KMFX"`。只取其直接 subModels。
 - 子件主命中：`parameters[].name == "KMFX"` 或 `ignoreParameters[].name == "KMFX"`（`ignored` 无关），先排除 `modelName` 含“中间件”，0/1/2/3/4→左/右/上/下开门板/平板门。
 - **v1.5 窄回退**：只有两种 name==KMFX 都为 0 时，才扫直接子件 active `parameters[]` 的 `name=="openDirection"` 且 `displayName=="开门方向"`；只要有任何 KMFX 主命中，openDirection 完全不参与。来源标 `parameters[i].openDirection`。
-- 输入只读；只 patch 命中目标 `modelName` 的原始 UTF-8 字节区间（禁止整份重序列化）；临时写入→写透→回读→复核→原子移动，失败 fail-closed，旧目标/原输入不动。
+- 输入只读；只 patch 命中目标 `modelName` 的原始 UTF-8 字节区间（禁止整份重序列化）；临时写入→写透→回读→复核→原子移动。v1.5.1 Prepare 从同一句柄捕获原文件卷序列号+文件索引并随结果保存，Export 同时防保存原身份及当前输入路径的别名；UI 未经确认的目标以 `allowOverwrite:false` 原子 Move，不能检查后新出现就覆盖。清理失败会给出临时路径，提交异常标未知状态，不给绝对无残留保证。
 - 真实方案、参考输出、截图、本机路径都只在仓库外的私有资料；公开仓库只有源码、合成测试、脱敏文档和 `assets/readme/` 下可公开的纯 SVG 展示资产。绝不把私有 JSON 或截图复制/链接进仓库。
 
 ## 1. 接手的前 10 分钟（先不要改代码）
@@ -25,7 +25,7 @@ Get-Content -Raw -Encoding UTF8 .\handoff-baseline.json
 pwsh -NoProfile -File .\scripts\handoff-check.ps1
 ```
 
-`handoff-check.ps1` 默认会：检查必需文件、版本、Markdown 本地链接、Git 状态、可选 release exe、再跑公开测试（预期 `RESULT: passed=21 failed=0 skipped=4`）。新克隆没有被忽略的 release exe 是正常情况；有该 exe 时可加 `-RequireRelease -RequireClean` 严格验收。没有 `dotnet` 在 PATH 时用 `-Dotnet <完整dotnet路径>`。本机维护者可运行本地工作区的 `交接启动检查.ps1`（自动配便携 SDK/私有基线路径）。
+`handoff-check.ps1` 默认会：检查必需文件、版本、Markdown 本地链接、Git 状态、可选 release exe、再跑公开测试（预期 `RESULT: passed=26 failed=0 skipped=4`）。新克隆没有被忽略的 release exe 是正常情况；有该 exe 时可加 `-RequireRelease -RequireClean` 严格验收。没有 `dotnet` 在 PATH 时用 `-Dotnet <完整dotnet路径>`。本机维护者可运行本地工作区的 `交接启动检查.ps1`（自动配便携 SDK/私有基线路径）。
 
 若脚本报 `[FAIL]`：停下，把失败项原样告诉用户；不要用删文件、改期望值或跳过测试让结果变绿。若仅 `[WARN]`（例如工作树已有未提交修改/干净克隆无 release exe），说明这是正常差异，不要顺手 reset。
 
@@ -35,14 +35,15 @@ pwsh -NoProfile -File .\scripts\handoff-check.ps1
 
 | 顺序 | 位置 | 为什么读 / 注意 |
 |---:|---|---|
-| 1 | [AGENTS.md](AGENTS.md) | **最高优先级操作约束**：规则、v1.3 状态机、v1.4 布局、命令、隐私、当前哈希。先完整读完。 |
+| 1 | [AGENTS.md](AGENTS.md) | **最高优先级操作约束**：规则、v1.3 状态机、v1.4 布局、安全不变量、命令、隐私、当前哈希。先完整读完。 |
 | 2 | [handoff-baseline.json](handoff-baseline.json) | 机器可读基线：版本、测试数、release SHA、私有基线哈希。被脚本直接读取。 |
-| 3 | [README.md](README.md) | 对外功能、构建/运行、公开/私有范围；首屏 hero 与流程图是公开规则的视觉化，不是另一套业务规则。 |
-| 4 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | 最新业务规则增量：新格式为何0筛选、窄回退、4目标基线、最后实测。 |
-| 5 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | 当前 UI 主题与布局；其中旧计数/旧哈希只是 v1.4 当时值。 |
-| 6 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | 当前交互和 API 契约核心：Prepare→Export、取消、重复导出、失败保护。 |
-| 7 | [docs/01_需求规格.md](docs/01_需求规格.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)、[docs/03_验收用例.md](docs/03_验收用例.md)、[docs/04_实现与验收记录.md](docs/04_实现与验收记录.md) | 需求/用例/验收总表。它们有历史章节：认顶部“当前/覆盖条款”、§10–§12 与状态标注；不要把旧计数、旧按钮、旧哈希当当前。 |
-| 8 | [docs/05_v1.2_两阶段筛选与拖放.md](docs/05_v1.2_两阶段筛选与拖放.md) | **仅历史**：早先“筛选门板/修改”两按钮已废弃，拖放入口与 v1.1 双位置 KMFX 规则仍延续。 |
+| 3 | [docs/09_v1.5.1_安全与发布加固.md](docs/09_v1.5.1_安全与发布加固.md) | **当前安全增量**：原文件身份、精确数值、原子不覆盖、清理反馈、26/4 公开回归与未验证项。 |
+| 4 | [README.md](README.md) | 对外功能、构建/运行、公开/私有范围；首屏 hero 与流程图是公开规则的视觉化，不是另一套业务规则。 |
+| 5 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | 业务规则增量：新格式为何0筛选、窄回退、4目标基线、最后实测。 |
+| 6 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | UI 主题与布局；其中旧计数/旧哈希只是 v1.4 当时值。 |
+| 7 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | 交互和 API 契约核心：Prepare→Export、取消、重复导出、失败保护（v1.5.1 覆盖条款见 docs/09）。 |
+| 8 | [docs/01_需求规格.md](docs/01_需求规格.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)、[docs/03_验收用例.md](docs/03_验收用例.md)、[docs/04_实现与验收记录.md](docs/04_实现与验收记录.md) | 需求/用例/验收总表。它们有历史章节：认顶部“当前/覆盖条款”、§10–§12 与状态标注；不要把旧计数、旧按钮、旧哈希当当前。 |
+| 9 | [docs/05_v1.2_两阶段筛选与拖放.md](docs/05_v1.2_两阶段筛选与拖放.md) | **仅历史**：早先“筛选门板/修改”两按钮已废弃，拖放入口与 v1.1 双位置 KMFX 规则仍延续。 |
 
 README 的两张展示资产为 [assets/readme/hero.svg](assets/readme/hero.svg)（KMFX 0–4 → modelName）与 [assets/readme/workflow.svg](assets/readme/workflow.svg)（前四步不写盘、导出唯一写盘）。它们是确定性静态 SVG，不依赖脚本、外部字体或真实截图；维护约束与预览方法见 AGENTS §4.5。
 
@@ -63,20 +64,22 @@ README 的两张展示资产为 [assets/readme/hero.svg](assets/readme/hero.svg)
 - 改 UI 要真实截图（初始/载入/筛选确认/未导出/退出后/导出成功/错误/最小宽度）；视觉证据只存私有。改规则/计数要同步测试、README/docs/AGENTS/**handoff-baseline.json**。改动前确认用户新要求；完成后重新 publish、更新版本与哈希，commit + push。
 - **README 视觉资产不等于产品 UI**：只改 README 或 `assets/readme/` 不需要重发 exe，也不要借机改 App 版本、业务规则或测试期望。但 SVG 中的方向映射、流程和写盘边界必须与现行代码一致；变更后用 GitHub 内容宽度做 light/dark 与 360px 窄屏预览，并检查图片引用和 SVG 基础安全。
 
-## 4. 已验证基线（2026-12-18，v1.5.0）
+## 4. 已验证基线（2026-12-19，v1.5.1）
 
 | 项 | 值 |
 |---|---|
-| 最终 release exe（被 .gitignore 忽略，本地 `release\酷家乐JSON后处理.exe`） | 62,644,847 字节；SHA-256 `4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758`；FileVersion 1.5.0.0 / ProductVersion 1.5.0 |
-| 公开无参测试（纯合成，不需私有） | 21 passed / 0 failed / 4 skipped |
-| 私有完整回归（本地真实样本+归档参考；公开脚本可选传入） | 25 passed / 0 failed / 0 skipped（旧 v1.1 金标准仍原样通过） |
-| v1.5 新格式真实样本私有回归（不在公开库） | 86/4/8/8/4/4/4/0（扫描/父/直接子/命中/排除/目标/改名/已符合）；4目标：斜切平板门→左开门板、J型拉手门板-另加工→右开门板、平板门→左开门板、平板门→右开门板 |
-| v1.5 新格式私有参考输出 | 1,499,818 字节；SHA-256 `64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a`（与真实 GUI 导出字节一致）；输入 1,499,829 字节 SHA `a2644661…b448` 未改 |
+| 最终 release exe（被 .gitignore 忽略，本地 `release\酷家乐JSON后处理.exe`） | v1.5.1：66,374,856 字节；SHA-256 `eeb067ff18ff2034b7af02dede025c4b07c115ebb61457e6a66827ead017f0cc`；FileVersion 1.5.1.0 / ProductVersion 1.5.1。v1.5.0 历史值：62,644,847 字节 / SHA `4a7b1274…48758` |
+| 公开无参测试（纯合成，不需私有） | 26 passed / 0 failed / 4 skipped（含文件身份、精确数值、覆盖授权、清理、UI 状态等新增回归） |
+| 私有完整回归（本地真实样本+归档参考；公开脚本可选传入） | v1.5.0 历史记录 25 passed / 0 failed / 0 skipped；v1.5.1 完整模式注册 30 但本次无私有 fixture，未重跑，不能声称通过 |
+| v1.5.0 历史新格式真实样本私有回归（不在公开库） | 86/4/8/8/4/4/4/0（扫描/父/直接子/命中/排除/目标/改名/已符合）；4目标：斜切平板门→左开门板、J型拉手门板-另加工→右开门板、平板门→左开门板、平板门→右开门板；v1.5.1 未重跑 |
+| v1.5.0 历史新格式私有参考输出 | 1,499,818 字节；SHA-256 `64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a`（与当时真实 GUI 导出字节一致）；v1.5.1 未重跑 |
 | 旧 v1.1 金标准参考 | 5,719,061 字节；SHA-256 `0eb23d447781e1cebd3afe30639907679b46d4fb32fdf20bf877b4038d6889ca` |
 
-2026-12-19 的 README 视觉重设计只改对外文档并新增上述两张公开 SVG；**v1.5.0 代码、release 哈希与 21/25 测试基线均未改变**。已做 900px 桌面 light/dark、360px 窄屏预览、GitHub GFM 渲染及 README 图片/SVG 审计；预览文件留在仓库外，不作为产品 UI 验收证据。
+2026-12-19 的 README 视觉重设计（历史）只改对外文档并新增上述两张公开 SVG；当时 v1.5.0 代码、release 哈希与 21/25 测试基线未改变。随后 v1.5.1 安全修复更新版本/哈希/计数，详见 docs/09 与 handoff-baseline.json。
 
-确知未覆盖：真实鼠标从资源管理器拖拽的人工体验（只有 v1.2 事件探针结论）、第二台干净机/断网、代码签名、GUI 手工过期输入（过期输入由单测覆盖）。不要把这些说成已通过。
+v1.5.1 验证补充：Release build/publish 成功，发布目录仅单 exe，元数据匹配上表。尝试把发布 exe 以隔离 bundle 缓存启动时，Windows SmartScreen 扫描进程启动但未出现应用主窗口或解压缓存；随后已终止该扫描进程且无应用残留。因此不将 v1.5.1 发布 exe 的 GUI 启动列为已验证项；`.github/workflows/build-and-test.yml` 已加入仓库但未观察到远端 Actions 实跑结果。
+
+确知未覆盖：v1.5.1 私有完整金标准（无私有 fixture 未重跑）、v1.5.1 发布 exe 的真实 GUI 启动（SmartScreen 扫描拦住冒烟）、真实鼠标从资源管理器拖拽、第二台干净机/断网、代码签名、GUI 手工过期输入（过期输入由单测覆盖）。不要把这些说成已通过。
 
 ## 5. 需要变动时的最短闭环
 
