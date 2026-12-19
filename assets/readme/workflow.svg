@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="372" viewBox="0 0 1200 372" role="img" aria-labelledby="flow-title flow-desc">
+  <title id="flow-title">处理流程与写盘边界</title>
+  <desc id="flow-desc">五步流程：选择 JSON → 修改门板名称 → 确认修改 → 退出报告 → 导出后处理文件。前四步不写入磁盘，第五步导出是唯一写盘步骤，并且可以重复导出。</desc>
+  <rect width="1200" height="372" rx="28" fill="#F1F6FA" stroke="#D4E2EC" stroke-width="1.5"/>
+  <text x="56" y="42" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.6" fill="#0C7A6A">PROCESS  /  WRITE BOUNDARY</text>
+  <text x="56" y="83" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="33" font-weight="800" fill="#172A3B">写盘，只发生在最后一步。</text>
+    <g id="step-01">
+      <rect x="56" y="108" width="204" height="186" rx="16" fill="#FFFFFF" stroke="#C9DCE8" stroke-width="1.5"/>
+      <text x="74" y="137" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.5" fill="#0C7A6A">01</text>
+      <line x1="74" y1="149" x2="242" y2="149" stroke="#D9E7EF" stroke-width="1.2"/>
+      <text x="74" y="183" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="24" font-weight="700" fill="#172A3B">选择 JSON</text>
+      <text x="74" y="216" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" fill="#586D80">拖入或选择文件</text>
+      <text x="74" y="242" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" font-weight="600" fill="#586D80">输入始终只读</text>
+    </g>
+    <path d="M263 196 L271 203 L263 210" fill="none" stroke="#6C909F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="step-02">
+      <rect x="276" y="108" width="204" height="186" rx="16" fill="#FFFFFF" stroke="#C9DCE8" stroke-width="1.5"/>
+      <text x="294" y="137" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.5" fill="#0C7A6A">02</text>
+      <line x1="294" y1="149" x2="462" y2="149" stroke="#D9E7EF" stroke-width="1.2"/>
+      <text x="294" y="183" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="24" font-weight="700" fill="#172A3B">修改门板名称</text>
+      <text x="294" y="216" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" fill="#586D80">只读筛选并预览</text>
+      <text x="294" y="242" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" font-weight="600" fill="#586D80">核对目标 / 排除项</text>
+    </g>
+    <path d="M483 196 L491 203 L483 210" fill="none" stroke="#6C909F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="step-03">
+      <rect x="496" y="108" width="204" height="186" rx="16" fill="#FFFFFF" stroke="#C9DCE8" stroke-width="1.5"/>
+      <text x="514" y="137" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.5" fill="#0C7A6A">03</text>
+      <line x1="514" y1="149" x2="682" y2="149" stroke="#D9E7EF" stroke-width="1.2"/>
+      <text x="514" y="183" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="24" font-weight="700" fill="#172A3B">确认修改</text>
+      <text x="514" y="216" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" fill="#586D80">生成并复核结果</text>
+      <text x="514" y="242" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" font-weight="600" fill="#586D80">只在内存，不写盘</text>
+    </g>
+    <path d="M703 196 L711 203 L703 210" fill="none" stroke="#6C909F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="step-04">
+      <rect x="716" y="108" width="204" height="186" rx="16" fill="#FFFFFF" stroke="#C9DCE8" stroke-width="1.5"/>
+      <text x="734" y="137" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.5" fill="#0C7A6A">04</text>
+      <line x1="734" y1="149" x2="902" y2="149" stroke="#D9E7EF" stroke-width="1.2"/>
+      <text x="734" y="183" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="24" font-weight="700" fill="#172A3B">退出报告</text>
+      <text x="734" y="216" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" fill="#586D80">待导出结果保留</text>
+      <text x="734" y="242" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" font-weight="600" fill="#586D80">仍不写盘</text>
+    </g>
+    <path d="M923 196 L931 203 L923 210" fill="none" stroke="#6C909F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="step-05">
+      <rect x="936" y="108" width="204" height="186" rx="16" fill="#0C7A6A" stroke="#0A6156" stroke-width="1.5"/>
+      <text x="954" y="137" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.5" fill="#BDEBE3">05</text>
+      <line x1="954" y1="149" x2="1122" y2="149" stroke="#6FC3B5" stroke-width="1.2"/>
+      <text x="954" y="183" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">导出后处理文件</text>
+      <text x="954" y="216" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" fill="#D8F4EC">唯一写盘步骤</text>
+      <text x="954" y="242" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" font-weight="600" fill="#D8F4EC">可重复导出</text>
+    </g>
+  <g fill="none" stroke="#0C7A6A" stroke-width="1.6">
+    <path d="M56 315 V324 H920 V315"/>
+  </g>
+  <text x="488" y="346" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#0C7A6A">①–④ 不写磁盘：只读输入 + 内存确认</text>
+  <text x="1038" y="346" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" font-weight="700" fill="#0C7A6A">⑤ 唯一写入副本</text>
+</svg>

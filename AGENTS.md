@@ -1,6 +1,6 @@
 # AGENTS.md — 给后续 agent 的接手说明
 
-> 更新时间：2026-12-19（交接包）　当前版本：**v1.5.0**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互 + v1.4 UI 重排美化；v1.5.0 为子件 openDirection 回退兼容增量）。
+> 更新时间：2026-12-19（交接包 + README 视觉重设计）　当前产品版本：**v1.5.0**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互 + v1.4 UI 重排美化；v1.5.0 为子件 openDirection 回退兼容增量）。README 视觉更新不改变产品版本。
 > **新 Agent 第一步**：读 [HANDOFF.md](HANDOFF.md) → 本文件 → [handoff-baseline.json](handoff-baseline.json)，再跑 `pwsh -NoProfile -File scripts\handoff-check.ps1`。
 > 修改前读完本文件，再读 [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md)、[docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md)、[docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md)、[README.md](README.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)。用户新的明确要求优先；改完行为同步版本号、测试与文档。
 
@@ -19,6 +19,7 @@
 | [handoff-baseline.json](handoff-baseline.json) | 机器可读已验证基线；交接自检脚本直接读取 |
 | [scripts/handoff-check.ps1](scripts/handoff-check.ps1) | 本机/克隆自检：必需文件、版本、链接、Git、可选 exe SHA、公开发布测试与可选私有基线 |
 | [README.md](README.md) | 对外功能、构建/测试命令、当前 exe 哈希 |
+| [assets/readme/hero.svg](assets/readme/hero.svg) · [assets/readme/workflow.svg](assets/readme/workflow.svg) | README 首屏 KMFX 映射与五步写盘边界的公开纯 SVG；维护规则见 §4.5 |
 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | **当前规则增量（最重要）**：新格式根因、零主命中回退、4 目标基线、最终 exe/实测 |
 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | 当前 UI 布局/主题（v1.5 沿用；仅位置列宽174→220）；其20/24与v1.4哈希为历史 |
 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | v1.3 行为基线：API、状态机、GUI 实测（v1.4 原样保留） |
@@ -42,6 +43,9 @@ src/KujialeJsonPostProcessor.App/
   UiTheme.cs         配色/字体/圆角按钮/RoundedPanel/GradientPanel/PaintHeaderArt/StyleGrid
 tests/KujialeJsonPostProcessor.Tests/Program.cs
   自写 console harness；无参通用 21（4 skip）；传两参跑私有完整 25
+assets/readme/
+  hero.svg           KMFX 0–4 与门板 modelName 映射（1200×388 viewBox）
+  workflow.svg       选择→修改→确认→退出→导出及写盘边界（1200×372 viewBox）
 ```
 
 ## 3. Core 入口（现行）
@@ -83,6 +87,13 @@ tests/KujialeJsonPostProcessor.Tests/Program.cs
 - 必保控件 Name/AccessibleName/文字语义：txtInputPath/txtOutputPath/btnSelectFile/btnRenameDoors/btnExportFile/btnExit/lblStatus/lblOutputHint；_inputShell 仅视觉壳，TextBox 仍可复制/拖放。
 - 改 UI 后必须重新截屏检查初始/载入/筛选报告/修改未导出/退出后/导出成功/错误/最小宽度；视觉实测私有证据只放仓库外 `验收记录/v1.4/`（v1.5 新截图/日志在 `验收记录/v1.5/`）。v1.5 为来源可读把两报告 KMFX 位置列 174→220，不要把来源标签改回会被裁切的长格式。
 
+### 4.5 README 展示资产（不是产品 UI）
+- `assets/readme/hero.svg` 与 `assets/readme/workflow.svg` 是 2026-12-19 加入的公开、确定性静态 SVG；只含公开项目名、现行规则、流程和写盘边界，不含真实样本、客户名、私有路径或验收截图。
+- 两张图必须有 `viewBox`、`<title>`、`<desc>`，README 的 `<img>` 必须有完整语义 alt；不得加入 `<script>`、`foreignObject`、远程字体/图片或把关键说明只藏在图中。正文、命令、链接和方向映射仍保留可检索的 Markdown。
+- 改 SVG 或流程文案时，先对照 §4.1/§4.3 的现行规则，不要让图片与代码分叉。保持 1200 单位 viewBox，并按 900px GitHub 内容宽度检查 light/dark，再检查 360px 窄屏、文本裁切和页面横向溢出；手机端所需关键细节必须同时存在于相邻 Markdown。
+- README 展示改版属于文档范围：**不得因此改 App 版本、重发 exe、改 release SHA 或调整 21/25 测试期望**。业务规则变化才按正常版本流程更新代码/测试/发布与相关文档。
+- `handoff-baseline.json.requiredFiles` 已包含两张 SVG，交接自检会检查其存在；图片/alt/SVG 基础审计和本地预览文件留在仓库外，不提交临时截图或渲染工具。
+
 ## 5. 构建/测试/发布
 
 要求 Windows 10/11 x64 + .NET 8 SDK。仓库根 powershell：
@@ -114,4 +125,5 @@ dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csp
 - 最终 v1.5.0 发布 exe（仅本地 release，不入 Git）：62,644,847 字节，SHA-256 `4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758`；FileVersion 1.5.0.0 / ProductVersion 1.5.0。
 - 自动化：公开 21 passed / 0 failed / 4 skipped；私有完整 25 passed / 0 failed / 0 skipped；Release 0 warning / 0 error。新增 `v1.5 fallback: active openDirection+开门方向 hits only without KMFX` 为公开通用用例；完整模式旧24项全无回归。
 - 真实 v1.5 新格式 GUI（最终 release，对 2026-12-18 私有新格式样本只读）：载入→修改→筛选确认（8卡86/4/8/8/4/4/4/0，4行目标全待改名，来源 parameters[13].openDirection / parameters[9].openDirection，列加宽后完整）→确认→未导出报告（已写入：否；4行目标新名左/右/左/右，全已修改）→退出→导出到私有参考 `参考输出/v1.5/后处理-参考输出.json` 成功：1,499,818字节 SHA64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a；原输入1,499,829字节 SHA a2644661…b448 及既有默认输出hash/mtime/size不变，无tmp。证据 `验收记录/v1.5/`（7张截图+2测试日志+摘要/真实验证输出）。
+- 2026-12-19 README 视觉重设计：hero + workflow 两张公开静态 SVG，README 重排为价值→流程→使用→规则→基线→FAQ→文档；900px light/dark、360px 窄屏、GitHub GFM 与图片/SVG 审计通过。该提交只改文档/展示资产和交接说明，未改 v1.5.0 业务代码、exe、版本或测试基线。
 - 旧版历史：v1.4.0 exe 62,644,623 / ae110230…，commit442040a（UI改版）；v1.3.0 62,640,876/a439fff6…、commit dd42954（内存确认/显式导出）；v1.2.0 47765a3。不要回退 v1.4 按钮位置/圆角主题或 v1.3 状态机。

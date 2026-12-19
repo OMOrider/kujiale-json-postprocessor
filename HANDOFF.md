@@ -1,6 +1,6 @@
 # HANDOFF — 新 Agent 接手启动卡
 
-> 最后整理：2026-12-19　代码基线：**v1.5.0**　已验证代码提交：`20b9a7445c2069700c2e50cb36ca6199fef4dd9e`。之后若有只改交接材料的提交，当前 HEAD 用 `git log -1` 查。
+> 最后整理：2026-12-19（含 README 视觉重设计）　代码基线：**v1.5.0**　已验证代码提交：`20b9a7445c2069700c2e50cb36ca6199fef4dd9e`。之后若有只改文档/交接材料的提交，当前 HEAD 用 `git log -1` 查。
 > 本文是接手入口；完整约束仍以 [AGENTS.md](AGENTS.md) 为准。用户的新要求 > 仓库内现行规则/测试/代码 > 历史文档。若不同来源矛盾，先停下向用户报告，不要凭印象猜。
 
 ## 0. 先记住这 8 条
@@ -12,7 +12,7 @@
 - 子件主命中：`parameters[].name == "KMFX"` 或 `ignoreParameters[].name == "KMFX"`（`ignored` 无关），先排除 `modelName` 含“中间件”，0/1/2/3/4→左/右/上/下开门板/平板门。
 - **v1.5 窄回退**：只有两种 name==KMFX 都为 0 时，才扫直接子件 active `parameters[]` 的 `name=="openDirection"` 且 `displayName=="开门方向"`；只要有任何 KMFX 主命中，openDirection 完全不参与。来源标 `parameters[i].openDirection`。
 - 输入只读；只 patch 命中目标 `modelName` 的原始 UTF-8 字节区间（禁止整份重序列化）；临时写入→写透→回读→复核→原子移动，失败 fail-closed，旧目标/原输入不动。
-- 真实方案、参考输出、截图、本机路径都只在仓库外的私有资料；公开仓库只有源码、合成测试、脱敏文档。绝不把私有 JSON 或截图复制/链接进仓库。
+- 真实方案、参考输出、截图、本机路径都只在仓库外的私有资料；公开仓库只有源码、合成测试、脱敏文档和 `assets/readme/` 下可公开的纯 SVG 展示资产。绝不把私有 JSON 或截图复制/链接进仓库。
 
 ## 1. 接手的前 10 分钟（先不要改代码）
 
@@ -37,12 +37,14 @@ pwsh -NoProfile -File .\scripts\handoff-check.ps1
 |---:|---|---|
 | 1 | [AGENTS.md](AGENTS.md) | **最高优先级操作约束**：规则、v1.3 状态机、v1.4 布局、命令、隐私、当前哈希。先完整读完。 |
 | 2 | [handoff-baseline.json](handoff-baseline.json) | 机器可读基线：版本、测试数、release SHA、私有基线哈希。被脚本直接读取。 |
-| 3 | [README.md](README.md) | 对外功能、构建/运行、公开/私有范围。 |
+| 3 | [README.md](README.md) | 对外功能、构建/运行、公开/私有范围；首屏 hero 与流程图是公开规则的视觉化，不是另一套业务规则。 |
 | 4 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | 最新业务规则增量：新格式为何0筛选、窄回退、4目标基线、最后实测。 |
 | 5 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | 当前 UI 主题与布局；其中旧计数/旧哈希只是 v1.4 当时值。 |
 | 6 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | 当前交互和 API 契约核心：Prepare→Export、取消、重复导出、失败保护。 |
 | 7 | [docs/01_需求规格.md](docs/01_需求规格.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)、[docs/03_验收用例.md](docs/03_验收用例.md)、[docs/04_实现与验收记录.md](docs/04_实现与验收记录.md) | 需求/用例/验收总表。它们有历史章节：认顶部“当前/覆盖条款”、§10–§12 与状态标注；不要把旧计数、旧按钮、旧哈希当当前。 |
 | 8 | [docs/05_v1.2_两阶段筛选与拖放.md](docs/05_v1.2_两阶段筛选与拖放.md) | **仅历史**：早先“筛选门板/修改”两按钮已废弃，拖放入口与 v1.1 双位置 KMFX 规则仍延续。 |
+
+README 的两张展示资产为 [assets/readme/hero.svg](assets/readme/hero.svg)（KMFX 0–4 → modelName）与 [assets/readme/workflow.svg](assets/readme/workflow.svg)（前四步不写盘、导出唯一写盘）。它们是确定性静态 SVG，不依赖脚本、外部字体或真实截图；维护约束与预览方法见 AGENTS §4.5。
 
 仓库外的早期分析稿/清单/CSV 是 v0 草稿，不是现行规则；真实样本/截图/参考只用于本地回归，绝不进公开库。
 
@@ -59,6 +61,7 @@ pwsh -NoProfile -File .\scripts\handoff-check.ps1
 - **不要弄反 v1.5 优先级**：`name==KMFX` 任一处存在就完全不用 active openDirection；不可用 `simpleName==KMFX` 替子件命中；中间件先排除；只改目标 modelName；不改父/ID/其他字段。
 - **不要恢复 v1.2 的独立筛选按钮**；v1.3/v1.4 的最终 UI 与状态机见 AGENTS §4.3/4.4。界面文案不能把“确认修改”说成已写入。
 - 改 UI 要真实截图（初始/载入/筛选确认/未导出/退出后/导出成功/错误/最小宽度）；视觉证据只存私有。改规则/计数要同步测试、README/docs/AGENTS/**handoff-baseline.json**。改动前确认用户新要求；完成后重新 publish、更新版本与哈希，commit + push。
+- **README 视觉资产不等于产品 UI**：只改 README 或 `assets/readme/` 不需要重发 exe，也不要借机改 App 版本、业务规则或测试期望。但 SVG 中的方向映射、流程和写盘边界必须与现行代码一致；变更后用 GitHub 内容宽度做 light/dark 与 360px 窄屏预览，并检查图片引用和 SVG 基础安全。
 
 ## 4. 已验证基线（2026-12-18，v1.5.0）
 
@@ -71,6 +74,8 @@ pwsh -NoProfile -File .\scripts\handoff-check.ps1
 | v1.5 新格式私有参考输出 | 1,499,818 字节；SHA-256 `64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a`（与真实 GUI 导出字节一致）；输入 1,499,829 字节 SHA `a2644661…b448` 未改 |
 | 旧 v1.1 金标准参考 | 5,719,061 字节；SHA-256 `0eb23d447781e1cebd3afe30639907679b46d4fb32fdf20bf877b4038d6889ca` |
 
+2026-12-19 的 README 视觉重设计只改对外文档并新增上述两张公开 SVG；**v1.5.0 代码、release 哈希与 21/25 测试基线均未改变**。已做 900px 桌面 light/dark、360px 窄屏预览、GitHub GFM 渲染及 README 图片/SVG 审计；预览文件留在仓库外，不作为产品 UI 验收证据。
+
 确知未覆盖：真实鼠标从资源管理器拖拽的人工体验（只有 v1.2 事件探针结论）、第二台干净机/断网、代码签名、GUI 手工过期输入（过期输入由单测覆盖）。不要把这些说成已通过。
 
 ## 5. 需要变动时的最短闭环
@@ -78,7 +83,7 @@ pwsh -NoProfile -File .\scripts\handoff-check.ps1
 1. 复述需求/约束并确认；保留 v1.3 交互、v1.4 布局、v1.5 规则优先级。
 2. 改最小范围；先补合成测试（不依赖私有样本）。
 3. 跑公开测试；如有维护者私有资料，另跑完整回归/GUI 验证；不要修改原始输入或既有默认输出文件。
-4. 更新版本号（App csproj 的 Version/FileVersion）、相关 docs/README/AGENTS、**handoff-baseline.json**；出版后更新 exe 大小/SHA。
+4. 行为/产品 UI 变化时更新 App csproj Version/FileVersion、相关 docs/README/AGENTS、**handoff-baseline.json**，出版后更新 exe 大小/SHA；纯文档或 README 资产更新不写新版本、不改发布哈希，但仍需同步交接说明与必需文件清单。
 5. `git diff --check`；检查新增文档无真实路径/客户名；commit + push。推送代理不通时仅对单次命令覆盖，不改全局配置。
 
 ```powershell

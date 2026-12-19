@@ -26,6 +26,14 @@
       "mode": "two path arguments: legacy real sample + archived v1.0 reference"
     }
   },
+  "readmeVisuals": {
+    "updatedOn": "2026-12-19",
+    "format": "static deterministic SVG",
+    "hero": "assets/readme/hero.svg",
+    "workflow": "assets/readme/workflow.svg",
+    "previewVerified": "900px desktop light/dark and 360px narrow preview, GitHub GFM rendering, README image/SVG audit",
+    "runtimeImpact": "documentation and presentation only; v1.5.0 code, release and test baselines unchanged"
+  },
   "privateBaselines": {
     "v15NewFormat": {
       "inputBytes": 1499829,
@@ -76,6 +84,8 @@
     "handoff-baseline.json",
     "AGENTS.md",
     "README.md",
+    "assets/readme/hero.svg",
+    "assets/readme/workflow.svg",
     "LICENSE",
     "scripts/handoff-check.ps1",
     "docs/01_需求规格.md",
