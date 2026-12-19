@@ -38,7 +38,7 @@ pwsh -NoProfile -File .\scripts\handoff-check.ps1
 | 1 | [AGENTS.md](AGENTS.md) | **最高优先级操作约束**：规则、v1.3 状态机、v1.4 布局、安全不变量、命令、隐私、当前哈希。先完整读完。 |
 | 2 | [handoff-baseline.json](handoff-baseline.json) | 机器可读基线：版本、测试数、release SHA、私有基线哈希。被脚本直接读取。 |
 | 3 | [docs/09_v1.5.1_安全与发布加固.md](docs/09_v1.5.1_安全与发布加固.md) | **当前安全增量**：原文件身份、精确数值、原子不覆盖、清理反馈、26/4 公开回归与未验证项。 |
-| 4 | [README.md](README.md) | 对外功能、构建/运行、公开/私有范围；首屏 hero 与流程图是公开规则的视觉化，不是另一套业务规则。 |
+| 4 | [README.md](README.md) | 精简对外首页：定位、使用流程、运行/构建与少量文档入口；首屏 hero 与流程图是公开规则的视觉化，不是另一套业务规则。验证基线/接手细节见以下正式文档。 |
 | 5 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | 业务规则增量：新格式为何0筛选、窄回退、4目标基线、最后实测。 |
 | 6 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | UI 主题与布局；其中旧计数/旧哈希只是 v1.4 当时值。 |
 | 7 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | 交互和 API 契约核心：Prepare→Export、取消、重复导出、失败保护（v1.5.1 覆盖条款见 docs/09）。 |
@@ -75,7 +75,7 @@ README 的两张展示资产为 [assets/readme/hero.svg](assets/readme/hero.svg)
 | v1.5.0 历史新格式私有参考输出 | 1,499,818 字节；SHA-256 `64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a`（与当时真实 GUI 导出字节一致）；v1.5.1 未重跑 |
 | 旧 v1.1 金标准参考 | 5,719,061 字节；SHA-256 `0eb23d447781e1cebd3afe30639907679b46d4fb32fdf20bf877b4038d6889ca` |
 
-2026-12-19 的 README 视觉重设计（历史）只改对外文档并新增上述两张公开 SVG；当时 v1.5.0 代码、release 哈希与 21/25 测试基线未改变。随后 v1.5.1 安全修复更新版本/哈希/计数，详见 docs/09 与 handoff-baseline.json。
+2026-12-19 的 README 视觉重设计（历史）只改对外文档并新增上述两张公开 SVG；当时 v1.5.0 代码、release 哈希与 21/25 测试基线未改变。随后同日把 README 精简为对外首页（保留两张图、映射一句、使用流程、运行/构建、简短文档入口），规则细节、验证基线、FAQ、接手索引、仓库范围移到对应正式文档；该精简仍为 docs-only，无版本/哈希/测试改动。v1.5.1 安全修复更新版本/哈希/计数，详见 docs/09 与 handoff-baseline.json。
 
 v1.5.1 验证补充：Release build/publish 成功，发布目录仅单 exe，元数据匹配上表。尝试把发布 exe 以隔离 bundle 缓存启动时，Windows SmartScreen 扫描进程启动但未出现应用主窗口或解压缓存；随后已终止该扫描进程且无应用残留。因此不将 v1.5.1 发布 exe 的 GUI 启动列为已验证项；`.github/workflows/build-and-test.yml` 已加入仓库但未观察到远端 Actions 实跑结果。
 
@@ -86,7 +86,7 @@ v1.5.1 验证补充：Release build/publish 成功，发布目录仅单 exe，�
 1. 复述需求/约束并确认；保留 v1.3 交互、v1.4 布局、v1.5 规则优先级。
 2. 改最小范围；先补合成测试（不依赖私有样本）。
 3. 跑公开测试；如有维护者私有资料，另跑完整回归/GUI 验证；不要修改原始输入或既有默认输出文件。
-4. 行为/产品 UI 变化时更新 App csproj Version/FileVersion、相关 docs/README/AGENTS、**handoff-baseline.json**，出版后更新 exe 大小/SHA；纯文档或 README 资产更新不写新版本、不改发布哈希，但仍需同步交接说明与必需文件清单。
+4. 行为/产品 UI 变化时更新 App csproj Version/FileVersion、相关 docs/AGENTS/HANDOFF、**handoff-baseline.json**（README 只在影响用户上手时精简同步），出版后更新 exe 大小/SHA；纯文档或 README 资产更新不写新版本、不改发布哈希，但仍需同步交接说明与必需文件清单。
 5. `git diff --check`；检查新增文档无真实路径/客户名；commit + push。推送代理不通时仅对单次命令覆盖，不改全局配置。
 
 ```powershell
