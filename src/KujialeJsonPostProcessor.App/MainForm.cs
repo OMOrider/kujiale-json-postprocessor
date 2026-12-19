@@ -564,40 +564,34 @@ public sealed class MainForm : Form
 
     private void SelectFile(string path)
     {
+        string full;
+        string output;
         try
         {
-            string full = Path.GetFullPath(path);
+            full = Path.GetFullPath(path);
             if (!File.Exists(full)) throw new FileNotFoundException("文件不存在。");
             if (!string.Equals(Path.GetExtension(full), ".json", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("仅支持 .json 文件。");
-            string output = JsonPostProcessor.BuildOutputPath(full);
-            _prepared = null;
-            _lastExportPath = null;
-            _inputPath = full;
-            _outputPath = output;
-            _inputBox.Text = full;
-            _outputBox.Text = output;
-            _tips.SetToolTip(_inputBox, full);
-            _tips.SetToolTip(_outputBox, output);
-            RefreshOverwriteHint();
-            UpdateInteractiveState();
-            SetStatus("已载入文件：请点击“修改门板名称”查看筛选结果并确认。", UiTheme.Accent, UiTheme.InfoBg);
-            _renameButton.Focus();
+            output = JsonPostProcessor.BuildOutputPath(full);
         }
         catch (Exception ex)
         {
-            _prepared = null;
-            _lastExportPath = null;
-            _inputPath = null;
-            _outputPath = null;
-            _inputBox.Text = string.Empty;
-            _outputBox.Text = string.Empty;
-            _tips.SetToolTip(_inputBox, string.Empty);
-            _tips.SetToolTip(_outputBox, string.Empty);
-            RefreshOverwriteHint();
-            UpdateInteractiveState();
             SetStatus("无法使用所选路径：" + ex.Message, UiTheme.Error, UiTheme.ErrorBg);
+            return;
         }
+
+        _prepared = null;
+        _lastExportPath = null;
+        _inputPath = full;
+        _outputPath = output;
+        _inputBox.Text = full;
+        _outputBox.Text = output;
+        _tips.SetToolTip(_inputBox, full);
+        _tips.SetToolTip(_outputBox, output);
+        RefreshOverwriteHint();
+        UpdateInteractiveState();
+        SetStatus("已载入文件：请点击“修改门板名称”查看筛选结果并确认。", UiTheme.Accent, UiTheme.InfoBg);
+        _renameButton.Focus();
     }
 
     private void RefreshOverwriteHint()
@@ -832,7 +826,8 @@ public sealed class MainForm : Form
                 "不能覆盖原文件", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (File.Exists(fullOutput))
+        bool targetExists = File.Exists(fullOutput);
+        if (targetExists)
         {
             var answer = MessageBox.Show(this,
                 "目标文件已存在，导出将覆盖它：\r\n" + fullOutput + "\r\n\r\n是否继续？",
@@ -854,13 +849,13 @@ public sealed class MainForm : Form
         ProcessingException? exportError = null;
         try
         {
-            result = await Task.Run(() => JsonPostProcessor.ExportPrepared(prepared, fullOutput));
+            result = await Task.Run(() => JsonPostProcessor.ExportPrepared(prepared, fullOutput, allowOverwrite: targetExists));
         }
         catch (ProcessingException ex) { exportError = ex; }
         catch (Exception ex)
         {
-            exportError = new ProcessingException("程序异常", "发生未预期错误，导出已停止，未覆盖任何文件。\r\n" + ex.Message,
-                filePath: fullOutput, innerException: ex);
+            exportError = new ProcessingException("程序异常", "发生未预期错误，导出已停止；请核对目标文件的提交状态。\r\n" + ex.Message,
+                filePath: fullOutput, innerException: ex, commitStateUnknown: true);
         }
 
         _busy = false;
@@ -881,7 +876,8 @@ public sealed class MainForm : Form
         }
         else
         {
-            ProcessingException failure = exportError ?? new ProcessingException("导出后处理文件", "发生未预期错误，导出已停止。", filePath: fullOutput);
+            ProcessingException failure = exportError ?? new ProcessingException("导出后处理文件", "发生未预期错误，导出已停止。",
+                filePath: fullOutput, commitStateUnknown: true);
             SetStatus("导出未完成", UiTheme.Error, UiTheme.ErrorBg);
             try
             {

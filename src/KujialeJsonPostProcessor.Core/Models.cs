@@ -7,18 +7,23 @@ namespace KujialeJsonPostProcessor.Core;
 public sealed class ProcessingException : Exception
 {
     public ProcessingException(string stage, string message, string? objectPath = null, string? objectId = null,
-        string? filePath = null, Exception? innerException = null) : base(message, innerException)
+        string? filePath = null, Exception? innerException = null, string? temporaryFilePath = null,
+        bool commitStateUnknown = false) : base(message, innerException)
     {
         Stage = stage;
         ObjectPath = objectPath;
         ObjectId = objectId;
         FilePath = filePath;
+        TemporaryFilePath = temporaryFilePath;
+        CommitStateUnknown = commitStateUnknown;
     }
 
     public string Stage { get; }
     public string? ObjectPath { get; }
     public string? ObjectId { get; }
     public string? FilePath { get; }
+    public string? TemporaryFilePath { get; }
+    public bool CommitStateUnknown { get; }
 }
 
 public sealed class ReportSummary
@@ -95,6 +100,7 @@ public sealed class PreparedModification
     public string PreparedAtText => PreparedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     internal byte[] OutputBytes { get; init; } = Array.Empty<byte>();
     internal JsonPostProcessor.PlannedResult? Plan { get; init; }
+    internal FileIdentity InputIdentity { get; init; }
 }
 
 /// <summary>第一步“筛选门板”的只读分析结果：只读取输入、展示目标与计划新名，不写任何文件。</summary>

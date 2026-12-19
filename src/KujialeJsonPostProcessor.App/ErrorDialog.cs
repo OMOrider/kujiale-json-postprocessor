@@ -84,10 +84,15 @@ public sealed class ErrorDialog : Form
         bodyLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         bodyLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
+        string guaranteeText = failure.CommitStateUnknown
+            ? "程序未能确认输出的提交/清理状态，请核对目标文件及临时文件；不会自动重试。"
+            : failure.TemporaryFilePath is not null
+                ? "程序未修改原输入，但临时文件清理失败；请按下方路径检查，并核对提交阶段的目标文件。"
+                : "原文件未修改；输出目标未覆盖；也没有生成新副本或留下临时文件。";
         var guarantee = new Label
         {
             AutoSize = true,
-            Text = "原文件未修改；输出目标未覆盖；也没有生成新副本或留下临时文件。",
+            Text = guaranteeText,
             Font = UiTheme.Ui(11f, FontStyle.Bold),
             ForeColor = UiTheme.Error,
             BackColor = UiTheme.ErrorBg,
@@ -117,6 +122,7 @@ public sealed class ErrorDialog : Form
             : (failure.ObjectPath ?? "") + (string.IsNullOrEmpty(failure.ObjectId) ? "" : "（id：" + failure.ObjectId + "）");
         string relevantFile = string.IsNullOrEmpty(failure.FilePath) ? inputPath :
             (failure.FilePath.Equals(inputPath, StringComparison.OrdinalIgnoreCase) ? inputPath : failure.FilePath + "\r\n输入：" + inputPath);
+        if (failure.TemporaryFilePath is not null) relevantFile += "\r\n临时文件：" + failure.TemporaryFilePath;
         AddDetailRow(details, 0, "失败阶段：", failure.Stage);
         AddDetailRow(details, 1, "原因：", failure.Message);
         AddDetailRow(details, 2, "相关文件：", relevantFile);

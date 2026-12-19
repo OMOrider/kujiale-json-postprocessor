@@ -188,7 +188,11 @@ if ($SkipTests) {
         Write-Fail "dotnet not found: $Dotnet (pass -Dotnet with the full SDK executable path)"
     } else {
         $verOut = (& $Dotnet --version 2>&1 | Out-String).Trim()
+        $verExit = $LASTEXITCODE
         Write-Info "dotnet --version: $verOut"
+        if ($verExit -ne 0) {
+            Write-Fail "dotnet SDK preflight failed with exit code $verExit (pass -Dotnet with an SDK executable, not a runtime-only path)"
+        } else {
         $testProj = Join-Path $repo 'tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj'
         $publicOutput = & $Dotnet run --project $testProj -c Release 2>&1
         $publicExit = $LASTEXITCODE
@@ -226,6 +230,7 @@ if ($SkipTests) {
             }
         } else {
             Write-Info 'private full suite skipped (optional: -PrivateSample path -ArchivedReference path)'
+        }
         }
     }
 }

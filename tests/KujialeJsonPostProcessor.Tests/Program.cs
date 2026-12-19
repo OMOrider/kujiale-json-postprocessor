@@ -1,9 +1,13 @@
+using System.ComponentModel;
 using System.Security.Cryptography;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Windows.Forms;
 using KujialeJsonPostProcessor.Core;
+using KujialeJsonPostProcessor.App;
 
 namespace KujialeJsonPostProcessor.Tests;
 
@@ -18,6 +22,7 @@ internal static class Program
     private static string _oldReferencePath = "";
     private static int _caseNumber;
 
+    [STAThread]
     private static int Main(string[] args)
     {
         bool hasPrivateSample = args.Length >= 1;
@@ -80,6 +85,11 @@ internal static class Program
             Test("Screening token rejects changed input and allows fresh rescreening", TestScreeningChangedGuard);
             Test("PrepareModification keeps result in memory and ExportPrepared can be repeated", TestPrepareInMemoryAndRepeatedExport);
             Test("Stale confirmation and export failures fail closed; prepared result can retry", TestPrepareGuardAndExportFailures);
+            Test("Exact numbers reject decimal rounding and underflow", TestExactNumericBoundaries);
+            Test("Export rejects input aliases and preserves original bytes", TestInputAliasProtection);
+            Test("Export overwrite authorization blocks unapproved existing targets", TestOverwriteAuthorization);
+            Test("Cleanup failures are reported and export clock runs before commit", TestCleanupReportingAndClock);
+            Test("UI invalid selection preserves prepared state and error text is truthful", TestUiSelectionAndErrorText);
         }
         finally
         {
@@ -93,9 +103,14 @@ internal static class Program
             foreach (var f in _failures) Console.Error.WriteLine(f);
             return 1;
         }
-        if (hasPrivateSample && _passed + _skipped != 25)
+        if (!hasPrivateSample && (_passed != 26 || _skipped != 4))
         {
-            Console.Error.WriteLine("ERROR: full private regression must execute exactly 25 tests.");
+            Console.Error.WriteLine("ERROR: public regression must execute exactly 26 passed and 4 skipped tests.");
+            return 1;
+        }
+        if (hasPrivateSample && _passed + _skipped != 30)
+        {
+            Console.Error.WriteLine("ERROR: private regression must execute exactly 30 tests.");
             return 1;
         }
         return 0;
@@ -1029,4 +1044,202 @@ internal static class Program
         AssertEqual("右开门板", r.Targets[0].NewModelName, "fresh confirmation maps target");
         AssertTrue(File.ReadAllBytes(r.OutputPath).Length > sentinel.Length, "fresh confirmation writes output");
     }
+
+    private static void TestExactNumericBoundaries()
+    {
+        foreach (string text in new[] {
+            "4e-1000", "-1e-1000", "5e-1000", "4e999999999999999999999",
+            "4.0000000000000000000000000001", "4.00000000000000000000000000001",
+            "1.00000000000000000000000000001", "-0.00000000000000000000000000001", "0e" })
+        {
+            AssertTrue(!JsonPostProcessor.TryNormalizeKmfValue(text, out _), "exact parser must reject: " + text);
+        }
+        foreach (var (text, expected) in new (string, int)[] {
+            ("0e-99999999999999999999", 0), ("-0e99999999999999999999", 0),
+            ("4.000e0", 4), ("40e-1", 4), ("0.0001e4", 1), ("0.1e1", 1) })
+        {
+            AssertTrue(JsonPostProcessor.TryNormalizeKmfValue(text, out int actual), "exact parser should accept: " + text);
+            AssertEqual(expected, actual, "exact numeric value: " + text);
+        }
+
+        string dir = NewCase("exact_parent_category");
+        const string prefix = "{\"paramModel\":[{\"id\":\"p\",\"modelName\":\"p\",\"prodCatId\":";
+        const string suffix = ",\"parameters\":[{\"simpleName\":\"KMFX\"}],\"subModels\":[]}]}";
+        string invalidPath = WriteBytes(dir, "invalid.json", Encoding.UTF8.GetBytes(prefix + "498.00000000000000000000000000001" + suffix));
+        AssertEqual(0, JsonPostProcessor.ScreenFile(invalidPath).Summary.QualifiedParents, "rounded category must not qualify");
+        string validPath = WriteBytes(dir, "valid.json", Encoding.UTF8.GetBytes(prefix + "498.000e0" + suffix));
+        AssertEqual(1, JsonPostProcessor.ScreenFile(validPath).Summary.QualifiedParents, "exact 498 with exponent should qualify");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "exact category screening writes no files");
+    }
+
+    private static void TestInputAliasProtection()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string dir = NewCase("input_alias_protection");
+        byte[] original = RootBytes(Parent("p", Arr(Child("c", "旧名称", parameters: Arr(KmfEntry("1"))))));
+        string inputPath = WriteBytes(dir, "input.json", original);
+        var prepared = JsonPostProcessor.PrepareModification(inputPath);
+
+        string deviceAlias = @"\\?\" + inputPath;
+        ExpectProcessingException(() => JsonPostProcessor.ExportPrepared(prepared, deviceAlias), "校验导出路径", "同一文件");
+        AssertByteEqual(original, File.ReadAllBytes(inputPath), "device alias cannot overwrite input");
+        AssertEqual(1, Directory.GetFiles(dir).Length, "device alias leaves no output or temp");
+
+        string hardLink = Path.Combine(dir, "hardlink.json");
+        if (!CreateHardLinkW(hardLink, inputPath, IntPtr.Zero))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateHardLinkW failed");
+        ExpectProcessingException(() => JsonPostProcessor.ExportPrepared(prepared, hardLink), "校验导出路径", "同一文件");
+        AssertByteEqual(original, File.ReadAllBytes(inputPath), "hardlink alias cannot overwrite input");
+        AssertByteEqual(original, File.ReadAllBytes(hardLink), "hardlink remains original bytes");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "hardlink alias leaves no output or temp");
+
+        string replacedDir = NewCase("input_rename_then_path_replaced");
+        string originalPath = WriteBytes(replacedDir, "input.json", original);
+        var stalePathPrepared = JsonPostProcessor.PrepareModification(originalPath);
+        string renamedOriginal = Path.Combine(replacedDir, "renamed-original.json");
+        File.Move(originalPath, renamedOriginal);
+        byte[] replacement = Encoding.UTF8.GetBytes("{\"replacement\":true}");
+        File.WriteAllBytes(originalPath, replacement);
+        ExpectProcessingException(() => JsonPostProcessor.ExportPrepared(stalePathPrepared, renamedOriginal), "校验导出路径", "同一文件");
+        AssertByteEqual(original, File.ReadAllBytes(renamedOriginal), "renamed original input stays unchanged");
+        AssertByteEqual(replacement, File.ReadAllBytes(originalPath), "replacement at original path stays unchanged");
+        var exportedAfterRename = JsonPostProcessor.ExportPrepared(stalePathPrepared, Path.Combine(replacedDir, "exported.json"));
+        AssertEqual(true, Sha256(File.ReadAllBytes(exportedAfterRename.OutputPath)) == stalePathPrepared.OutputSha256, "saved original identity allows unrelated output");
+        AssertByteEqual(original, File.ReadAllBytes(renamedOriginal), "successful export still preserves renamed original");
+    }
+
+    private static void TestOverwriteAuthorization()
+    {
+        string dir = NewCase("overwrite_authorization");
+        byte[] original = RootBytes(Parent("p", Arr(Child("c", "旧名称", parameters: Arr(KmfEntry("1"))))));
+        string inputPath = WriteBytes(dir, "input.json", original);
+        var prepared = JsonPostProcessor.PrepareModification(inputPath);
+        string outputPath = prepared.DefaultOutputPath;
+        byte[] sentinel = Encoding.UTF8.GetBytes("未获覆盖授权的目标");
+        File.WriteAllBytes(outputPath, sentinel);
+
+        ExpectProcessingException(() => JsonPostProcessor.ExportPrepared(prepared, outputPath, allowOverwrite: false), "提交输出文件");
+        AssertByteEqual(sentinel, File.ReadAllBytes(outputPath), "unapproved existing target preserved");
+        AssertEqual(2, Directory.GetFiles(dir).Length, "unapproved overwrite leaves no temp");
+
+        var overwritten = JsonPostProcessor.ExportPrepared(prepared, outputPath, allowOverwrite: true);
+        AssertEqual(true, overwritten.OverwroteExisting, "approved overwrite reports replacement");
+        AssertEqual(prepared.OutputSha256, Sha256(File.ReadAllBytes(outputPath)), "approved overwrite writes prepared bytes");
+        string newPath = Path.Combine(dir, "new-output.json");
+        var created = JsonPostProcessor.ExportPrepared(prepared, newPath, allowOverwrite: false);
+        AssertEqual(false, created.OverwroteExisting, "no-overwrite export creates new target");
+        AssertByteEqual(original, File.ReadAllBytes(inputPath), "overwrite authorization never changes input");
+    }
+
+    private static void TestCleanupReportingAndClock()
+    {
+        string dir = NewCase("cleanup_reporting_clock");
+        string tempPath = Path.Combine(dir, ".cleanup-test.tmp");
+        int attempts = 0;
+        Exception? cleanupFailure = JsonPostProcessor.DeleteTemporaryFileWithRetry(tempPath, path =>
+        {
+            attempts++;
+            AssertEqual(tempPath, path, "cleanup callback path");
+            return new IOException("模拟临时文件删除失败");
+        });
+        AssertEqual(4, attempts, "cleanup retries four attempts");
+        AssertTrue(cleanupFailure is IOException, "cleanup failure is returned, not swallowed");
+        File.WriteAllBytes(tempPath, new byte[] { 1, 2, 3 });
+        AssertEqual(null, JsonPostProcessor.DeleteTemporaryFileWithRetry(tempPath), "real cleanup succeeds");
+        AssertTrue(!File.Exists(tempPath), "real cleanup removes temp");
+        AssertEqual(null, JsonPostProcessor.DeleteTemporaryFileWithRetry(Path.Combine(dir, "missing.tmp")), "missing temp is already clean");
+        string stuckTemp = Path.Combine(dir, "stuck.tmp");
+        File.WriteAllBytes(stuckTemp, new byte[] { 4, 5, 6 });
+        Exception? stuckFailure = JsonPostProcessor.DeleteTemporaryFileWithRetry(stuckTemp,
+            _ => new UnauthorizedAccessException("模拟无权限删除"));
+        AssertTrue(stuckFailure is UnauthorizedAccessException, "permission cleanup failure is reported");
+        AssertTrue(File.Exists(stuckTemp), "failed cleanup does not pretend the temp file disappeared");
+        File.Delete(stuckTemp);
+
+        byte[] original = RootBytes(Parent("p", Arr(Child("c", "旧名称", parameters: Arr(KmfEntry("1"))))));
+        string inputPath = WriteBytes(dir, "input.json", original);
+        int clockCalls = 0;
+        Func<DateTime> clock = () =>
+        {
+            clockCalls++;
+            if (clockCalls == 1) return new DateTime(2026, 12, 19, 10, 0, 0, DateTimeKind.Local);
+            throw new InvalidOperationException("模拟导出时钟失败");
+        };
+        try
+        {
+            JsonPostProcessor.ProcessFile(inputPath, clock);
+            throw new Exception("Expected export clock failure");
+        }
+        catch (InvalidOperationException ex)
+        {
+            AssertContains("导出时钟", ex.Message, "clock failure message");
+        }
+        AssertEqual(2, clockCalls, "prepare and export each read clock once");
+        AssertTrue(!File.Exists(JsonPostProcessor.BuildOutputPath(inputPath)), "clock failure happens before output commit");
+        AssertByteEqual(original, File.ReadAllBytes(inputPath), "clock failure preserves input");
+        AssertEqual(1, Directory.GetFiles(dir).Length, "clock failure leaves no output or temp");
+    }
+
+    private static void TestUiSelectionAndErrorText()
+    {
+        string dir = NewCase("ui_selection_error_text");
+        byte[] firstBytes = RootBytes(Parent("p1", Arr(Child("c1", "旧名称一", parameters: Arr(KmfEntry("1"))))));
+        byte[] secondBytes = RootBytes(Parent("p2", Arr(Child("c2", "旧名称二", parameters: Arr(KmfEntry("0"))))));
+        string firstPath = WriteBytes(dir, "first.json", firstBytes);
+        string secondPath = WriteBytes(dir, "second.json", secondBytes);
+        string invalidPath = WriteBytes(dir, "invalid.txt", new byte[] { 1, 2, 3 });
+        var select = typeof(MainForm).GetMethod("SelectFile", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var preparedField = typeof(MainForm).GetField("_prepared", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var inputField = typeof(MainForm).GetField("_inputPath", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var lastExportField = typeof(MainForm).GetField("_lastExportPath", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        using (var form = new MainForm())
+        {
+            select.Invoke(form, new object[] { firstPath });
+            var prepared = JsonPostProcessor.PrepareModification(firstPath);
+            preparedField.SetValue(form, prepared);
+            lastExportField.SetValue(form, "previous-export.json");
+
+            select.Invoke(form, new object[] { invalidPath });
+            AssertEqual(firstPath, (string?)inputField.GetValue(form), "invalid extension preserves selected input");
+            AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(form)), "invalid extension preserves prepared result");
+            AssertEqual("previous-export.json", (string?)lastExportField.GetValue(form), "invalid extension preserves last export path");
+
+            select.Invoke(form, new object[] { Path.Combine(dir, "missing.json") });
+            AssertEqual(firstPath, (string?)inputField.GetValue(form), "missing candidate preserves selected input");
+            AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(form)), "missing candidate preserves prepared result");
+
+            select.Invoke(form, new object[] { secondPath });
+            AssertEqual(secondPath, (string?)inputField.GetValue(form), "valid new selection replaces input");
+            AssertEqual(null, preparedField.GetValue(form), "valid new selection clears old prepared result");
+            AssertEqual(null, lastExportField.GetValue(form), "valid new selection clears last export path");
+        }
+
+        using (var cleanupDialog = new ErrorDialog(new ProcessingException("清理临时文件", "failed",
+            filePath: "output.json", temporaryFilePath: "leftover.tmp"), "input.json", "output.json"))
+        {
+            string text = string.Join("\n", DescendantLabels(cleanupDialog).Select(label => label.Text));
+            AssertContains("临时文件清理失败", text, "cleanup warning is visible");
+            AssertContains("leftover.tmp", text, "cleanup temp path is visible");
+        }
+        using (var unknownDialog = new ErrorDialog(new ProcessingException("程序异常", "failed",
+            filePath: "output.json", commitStateUnknown: true), "input.json", "output.json"))
+        {
+            string text = string.Join("\n", DescendantLabels(unknownDialog).Select(label => label.Text));
+            AssertContains("未能确认", text, "unknown commit state uses cautious wording");
+        }
+    }
+
+    private static IEnumerable<Label> DescendantLabels(Control root)
+    {
+        foreach (Control child in root.Controls)
+        {
+            if (child is Label label) yield return label;
+            foreach (Label nested in DescendantLabels(child)) yield return nested;
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLinkW(string newLinkPath, string existingFilePath, IntPtr securityAttributes);
 }

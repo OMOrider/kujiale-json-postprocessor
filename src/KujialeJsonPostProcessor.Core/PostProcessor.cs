@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -28,18 +27,8 @@ public static class JsonPostProcessor
     public static bool TryNormalizeKmfValue(string? text, out int value)
     {
         value = 0;
-        if (text is null) return false;
-        string s = text.Trim();
-        if (s.Length == 0) return false;
-        // .NET 的 decimal 只能是有限数；NaN/Infinity 会直接解析失败。
-        const NumberStyles styles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint |
-                                    NumberStyles.AllowExponent | NumberStyles.AllowLeadingWhite |
-                                    NumberStyles.AllowTrailingWhite;
-        if (!decimal.TryParse(s, styles, CultureInfo.InvariantCulture, out decimal number)) return false;
-        if (number < 0m || number > 4m) return false;
-        if (number != decimal.Truncate(number)) return false;
-        value = (int)number;
-        return true;
+        if (!ExactNumberParser.TryParseInt32(text, out value)) return false;
+        return value >= 0 && value <= 4;
     }
 
     public static string MapModelName(int kmfx)
@@ -93,7 +82,8 @@ public static class JsonPostProcessor
             throw new ProcessingException("校验输出路径", "输出路径不能与输入路径相同；原文件绝不被修改。", filePath: fullInput);
 
         byte[] original;
-        try { original = File.ReadAllBytes(fullInput); }
+        FileIdentity inputIdentity;
+        try { original = FileIdentityGuard.ReadInputBytesAndIdentity(fullInput, out inputIdentity); }
         catch (Exception ex) when (IsIoLike(ex))
         {
             throw new ProcessingException("读取输入文件", "无法读取输入文件：" + ex.Message, filePath: fullInput, innerException: ex);
@@ -144,7 +134,8 @@ public static class JsonPostProcessor
             OutputSha256 = Convert.ToHexString(SHA256.HashData(outputBytes)).ToLowerInvariant(),
             OutputSize = outputBytes.Length,
             OutputBytes = outputBytes,
-            Plan = plan
+            Plan = plan,
+            InputIdentity = inputIdentity
         };
     }
 
@@ -153,7 +144,11 @@ public static class JsonPostProcessor
     /// 同目录 GUID 临时文件 → 写透 → 回读比较 → 再按原计划复核 → 原子移动覆盖；失败保留旧目标且清理临时文件。
     /// 可对同一 PreparedModification 重复调用（原样字节）；成功后不产生也不能替代新的修改确认。
     /// </summary>
-    public static ProcessingResult ExportPrepared(PreparedModification modification, string outputPath, Func<DateTime>? clock = null)
+    public static ProcessingResult ExportPrepared(PreparedModification modification, string outputPath, Func<DateTime>? clock = null) =>
+        ExportPrepared(modification, outputPath, allowOverwrite: true, clock);
+
+    /// <summary>导出已确认结果；allowOverwrite=false 时用不覆盖移动阻止检查后新出现的目标被替换。</summary>
+    public static ProcessingResult ExportPrepared(PreparedModification modification, string outputPath, bool allowOverwrite, Func<DateTime>? clock = null)
     {
         ArgumentNullException.ThrowIfNull(modification);
         if (string.IsNullOrWhiteSpace(outputPath))
@@ -168,26 +163,30 @@ public static class JsonPostProcessor
 
         if (string.Equals(Path.GetFullPath(modification.InputPath), fullOutput, StringComparison.OrdinalIgnoreCase))
             throw new ProcessingException("校验导出路径", "导出路径不能与输入原文件相同；原文件绝不被修改。", filePath: fullOutput);
+        FileIdentityGuard.EnsureOriginalInputIsNotOutput(modification.InputIdentity, fullOutput);
+        FileIdentityGuard.EnsureInputIsNotOutput(Path.GetFullPath(modification.InputPath), fullOutput);
 
         if (modification.Plan is null || modification.OutputBytes.Length == 0 ||
             modification.OutputSize != modification.OutputBytes.Length ||
             !string.Equals(Convert.ToHexString(SHA256.HashData(modification.OutputBytes)).ToLowerInvariant(), modification.OutputSha256, StringComparison.OrdinalIgnoreCase))
             throw new ProcessingException("导出后处理文件", "内部状态异常：没有可验证的已确认修改结果。", filePath: fullOutput);
 
+        DateTime completedAt = (clock ?? (() => DateTime.Now))();
         bool overwrote;
-        try { overwrote = WriteTempVerifyAndCommit(fullOutput, modification.OutputBytes, modification.Plan); }
+        try { overwrote = WriteTempVerifyAndCommit(Path.GetFullPath(modification.InputPath), fullOutput, modification.OutputBytes,
+            modification.Plan, allowOverwrite, modification.InputIdentity); }
         catch (ProcessingException) { throw; }
         catch (Exception ex)
         {
             throw new ProcessingException("导出后处理文件", "导出后处理文件时发生未预期错误，操作已停止：" + ex.Message,
-                filePath: fullOutput, innerException: ex);
+                filePath: fullOutput, innerException: ex, commitStateUnknown: true);
         }
 
         return new ProcessingResult
         {
             InputPath = modification.InputPath,
             OutputPath = fullOutput,
-            CompletedAt = (clock ?? (() => DateTime.Now))(),
+            CompletedAt = completedAt,
             OverwroteExisting = overwrote,
             Summary = modification.Summary,
             Targets = modification.Targets,
@@ -406,7 +405,7 @@ public static class JsonPostProcessor
     private static bool IsQualifiedParent(ModelNode model)
     {
         if (model.Obj.Get("prodCatId") is not RawJsonNumber category) return false;
-        if (!decimal.TryParse(category.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal cat)) return false;
+        if (!ExactNumberParser.TryParseInt32(category.Raw, out int cat)) return false;
         if (cat != 498m) return false;
 
         var parameters = GetOptionalObjectArray(model, "parameters");
@@ -556,10 +555,12 @@ public static class JsonPostProcessor
         var patches = plan.Targets.Where(t => t.Detail.Changed).OrderBy(t => t.ModelNameNode.Start).ToList();
         if (patches.Count == 0) return (byte[])original.Clone();
 
-        using var ms = new MemoryStream(original.Length + 64);
+        var replacements = new byte[patches.Count][];
+        long finalLength = original.Length;
         int cursor = 0;
-        foreach (var patch in patches)
+        for (int i = 0; i < patches.Count; i++)
         {
+            var patch = patches[i];
             RawJsonString node = patch.ModelNameNode;
             if (node.Start < cursor || node.End < node.Start || node.End > original.Length)
                 throw new ProcessingException("生成后处理副本", "内部错误：目标 modelName 的原始字节区间重叠或越界。",
@@ -568,13 +569,28 @@ public static class JsonPostProcessor
                 throw new ProcessingException("生成后处理副本", "内部错误：modelName 原文与解析值不一致。",
                     objectPath: patch.Detail.ChildPath, objectId: patch.Detail.ChildId);
 
-            ms.Write(original, cursor, node.Start - cursor);
-            byte[] replacement = Encoding.UTF8.GetBytes("\"" + patch.NewModelName + "\"");
-            ms.Write(replacement, 0, replacement.Length);
+            replacements[i] = Encoding.UTF8.GetBytes("\"" + patch.NewModelName + "\"");
+            finalLength += replacements[i].LongLength - (node.End - node.Start);
             cursor = node.End;
         }
-        ms.Write(original, cursor, original.Length - cursor);
-        return ms.ToArray();
+        if (finalLength < 0 || finalLength > int.MaxValue)
+            throw new ProcessingException("生成后处理副本", "输出大小超出当前支持范围，处理已停止。");
+
+        var output = new byte[(int)finalLength];
+        cursor = 0;
+        int outputOffset = 0;
+        for (int i = 0; i < patches.Count; i++)
+        {
+            RawJsonString node = patches[i].ModelNameNode;
+            int prefixLength = node.Start - cursor;
+            Buffer.BlockCopy(original, cursor, output, outputOffset, prefixLength);
+            outputOffset += prefixLength;
+            Buffer.BlockCopy(replacements[i], 0, output, outputOffset, replacements[i].Length);
+            outputOffset += replacements[i].Length;
+            cursor = node.End;
+        }
+        Buffer.BlockCopy(original, cursor, output, outputOffset, original.Length - cursor);
+        return output;
     }
 
     /// <summary>重新解析生成的完整字节并再次应用规则：目标数、取值和落位须一致，所有目标均已成为映射名称。</summary>
@@ -615,14 +631,13 @@ public static class JsonPostProcessor
         }
     }
 
-    private static bool WriteTempVerifyAndCommit(string outputPath, byte[] outputBytes, PlannedResult originalPlan)
+    private static bool WriteTempVerifyAndCommit(string inputPath, string outputPath, byte[] outputBytes,
+        PlannedResult originalPlan, bool allowOverwrite, FileIdentity originalInputIdentity)
     {
         string? directory = Path.GetDirectoryName(outputPath);
         if (string.IsNullOrEmpty(directory))
             throw new ProcessingException("写入临时文件", "无法确定输出目录。", filePath: outputPath);
         string tempPath = Path.Combine(directory, ".酷家乐JSON后处理-" + Guid.NewGuid().ToString("N") + ".tmp");
-        bool committed = false;
-        bool overwrote = false;
         try
         {
             try
@@ -649,35 +664,59 @@ public static class JsonPostProcessor
             VerifyGeneratedOutput(readBack, originalPlan);
 
             bool existed = File.Exists(outputPath);
-            try { File.Move(tempPath, outputPath, overwrite: true); }
+            FileIdentityGuard.EnsureOriginalInputIsNotOutput(originalInputIdentity, outputPath);
+            FileIdentityGuard.EnsureInputIsNotOutput(inputPath, outputPath);
+            try { File.Move(tempPath, outputPath, overwrite: allowOverwrite); }
             catch (Exception ex) when (IsIoLike(ex))
             {
                 throw new ProcessingException("提交输出文件",
                     "无法写入或覆盖输出文件：可能被其他程序占用、只读或无写入权限。旧目标保持未修改。" + ex.Message,
                     filePath: outputPath, innerException: ex);
             }
-            committed = true;
-            overwrote = existed;
-            return overwrote;
+            return existed;
         }
-        finally
+        catch (Exception ex)
         {
-            if (!committed)
+            Exception? cleanupFailure = DeleteTemporaryFileWithRetry(tempPath);
+            if (cleanupFailure is not null)
             {
-                for (int i = 0; i < 4; i++)
-                {
-                    try
-                    {
-                        if (File.Exists(tempPath)) File.Delete(tempPath);
-                        break;
-                    }
-                    catch
-                    {
-                        if (i < 3) Thread.Sleep(80);
-                    }
-                }
+                throw new ProcessingException("清理临时文件",
+                    "导出失败，且临时文件未能删除。请按提供的临时路径检查；如失败发生在提交阶段，请同时核对目标文件。原始错误：" +
+                    ex.Message + "；清理错误：" + cleanupFailure.Message,
+                    filePath: outputPath, innerException: ex, temporaryFilePath: tempPath);
             }
+            throw;
         }
+    }
+
+    internal static Exception? DeleteTemporaryFileWithRetry(string tempPath, Func<string, Exception?>? deleteAttempt = null)
+    {
+        deleteAttempt ??= path =>
+        {
+            try
+            {
+                File.Delete(path);
+                return null;
+            }
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
+            catch (Exception ex) { return ex; }
+        };
+        Exception? lastFailure = null;
+        for (int i = 0; i < 4; i++)
+        {
+            try
+            {
+                lastFailure = deleteAttempt(tempPath);
+                if (lastFailure is null) return null;
+            }
+            catch (Exception ex)
+            {
+                lastFailure = ex;
+            }
+            if (i < 3) Thread.Sleep(80);
+        }
+        return lastFailure ?? new IOException("临时文件删除失败。");
     }
 
     private sealed class ModelNode
