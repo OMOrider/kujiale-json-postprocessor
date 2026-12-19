@@ -2,6 +2,8 @@
 
 **当前版本 v1.5.0**：Windows x64 的 C# / .NET 8 WinForms 自包含单文件桌面工具，对酷家乐对接 JSON 做门板 KMFX 规则化后处理。规则基线沿用 v1.1，拖放与双位置 KMFX 兼容沿用 v1.2，v1.3 将交互改为 **确认修改只在内存、导出才落盘，并允许重复导出**；v1.4 重排/美化界面（导出按钮在右下角紧邻“退出”）；v1.5 为直接子门板增加 **openDirection 回退兼容**（见下）。许可证：[MIT](LICENSE)。
 
+> 新接手的 Agent：先读 [HANDOFF.md](HANDOFF.md)，再按其中顺序读 [AGENTS.md](AGENTS.md) 与 [handoff-baseline.json](handoff-baseline.json)，运行 `pwsh -NoProfile -File scripts\handoff-check.ps1` 自检；文件和私有资料的验证基线以该清单为准。
+
 ## 功能
 
 - 选择或把单个 `.json` 直接拖入输入地址栏/主窗口；非 JSON、多文件、文件夹被拒绝并保留当前选择。
@@ -45,6 +47,8 @@ dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcess
 - [v1.4 界面重排与美化（当前 UI）](docs/07_v1.4_界面重排与美化.md)
 - [v1.3 确认不落盘与重复导出（行为基线）](docs/06_v1.3_确认不落盘与重复导出.md)
 - [v1.2 两阶段筛选与拖放（历史）](docs/05_v1.2_两阶段筛选与拖放.md)
+- [HANDOFF.md](HANDOFF.md)（新 Agent 10 分钟接手启动卡、阅读顺序）
+- [handoff-baseline.json](handoff-baseline.json)（机器可读基线；`scripts/handoff-check.ps1` 读取）
 - [AGENTS.md](AGENTS.md)（接手 / 开发 / 发布说明）
 
 ## 公开仓库范围

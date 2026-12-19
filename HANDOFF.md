@@ -1,0 +1,91 @@
+# HANDOFF — 新 Agent 接手启动卡
+
+> 最后整理：2026-12-19　代码基线：**v1.5.0**　已验证代码提交：`20b9a7445c2069700c2e50cb36ca6199fef4dd9e`。之后若有只改交接材料的提交，当前 HEAD 用 `git log -1` 查。
+> 本文是接手入口；完整约束仍以 [AGENTS.md](AGENTS.md) 为准。用户的新要求 > 仓库内现行规则/测试/代码 > 历史文档。若不同来源矛盾，先停下向用户报告，不要凭印象猜。
+
+## 0. 先记住这 8 条
+
+- 产品：Windows x64、C# / .NET 8 WinForms、自包含单 exe「酷家乐JSON后处理」；公开仓库 <https://github.com/OMOrider/kujiale-json-postprocessor>，MIT。
+- 当前行为：载入 JSON →「修改门板名称」→“筛选报告 — 待确认修改”（取消/确认修改）→“修改报告 — 已完成，尚未导出” →「退出」→「导出后处理文件」。**确认修改只在内存；导出是唯一写盘步骤**；可重复导出同一结果；覆盖已有目标先 Yes/No 且默认否。
+- 主窗只有两个操作按钮（修改门板名称、导出后处理文件）和退出；**导出按钮在右下紧邻退出**（v1.4 视觉，v1.5 只把两张报告表的 KMFX 位置列 174→220）。不要恢复早期独立“筛选门板”按钮。
+- 匹配父：主 paramModel 树递归，`prodCatId == 498` 且主 `parameters[].simpleName == "KMFX"`。只取其直接 subModels。
+- 子件主命中：`parameters[].name == "KMFX"` 或 `ignoreParameters[].name == "KMFX"`（`ignored` 无关），先排除 `modelName` 含“中间件”，0/1/2/3/4→左/右/上/下开门板/平板门。
+- **v1.5 窄回退**：只有两种 name==KMFX 都为 0 时，才扫直接子件 active `parameters[]` 的 `name=="openDirection"` 且 `displayName=="开门方向"`；只要有任何 KMFX 主命中，openDirection 完全不参与。来源标 `parameters[i].openDirection`。
+- 输入只读；只 patch 命中目标 `modelName` 的原始 UTF-8 字节区间（禁止整份重序列化）；临时写入→写透→回读→复核→原子移动，失败 fail-closed，旧目标/原输入不动。
+- 真实方案、参考输出、截图、本机路径都只在仓库外的私有资料；公开仓库只有源码、合成测试、脱敏文档。绝不把私有 JSON 或截图复制/链接进仓库。
+
+## 1. 接手的前 10 分钟（先不要改代码）
+
+在仓库根目录执行只读/可复核步骤：
+
+```powershell
+git status --short --branch
+git log -3 --oneline
+Get-Content -Raw -Encoding UTF8 .\handoff-baseline.json
+pwsh -NoProfile -File .\scripts\handoff-check.ps1
+```
+
+`handoff-check.ps1` 默认会：检查必需文件、版本、Markdown 本地链接、Git 状态、可选 release exe、再跑公开测试（预期 `RESULT: passed=21 failed=0 skipped=4`）。新克隆没有被忽略的 release exe 是正常情况；有该 exe 时可加 `-RequireRelease -RequireClean` 严格验收。没有 `dotnet` 在 PATH 时用 `-Dotnet <完整dotnet路径>`。本机维护者可运行本地工作区的 `交接启动检查.ps1`（自动配便携 SDK/私有基线路径）。
+
+若脚本报 `[FAIL]`：停下，把失败项原样告诉用户；不要用删文件、改期望值或跳过测试让结果变绿。若仅 `[WARN]`（例如工作树已有未提交修改/干净克隆无 release exe），说明这是正常差异，不要顺手 reset。
+
+然后按下面顺序读。**读完后先向用户做 4 句接管复述**：①产品与版本；②当前正确流程；③三条最易破坏的不变量；④哪些已验证、哪些没验证。未得到新的修改要求前不要动手。
+
+## 2. 复读顺序（别从最旧文档开始）
+
+| 顺序 | 位置 | 为什么读 / 注意 |
+|---:|---|---|
+| 1 | [AGENTS.md](AGENTS.md) | **最高优先级操作约束**：规则、v1.3 状态机、v1.4 布局、命令、隐私、当前哈希。先完整读完。 |
+| 2 | [handoff-baseline.json](handoff-baseline.json) | 机器可读基线：版本、测试数、release SHA、私有基线哈希。被脚本直接读取。 |
+| 3 | [README.md](README.md) | 对外功能、构建/运行、公开/私有范围。 |
+| 4 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | 最新业务规则增量：新格式为何0筛选、窄回退、4目标基线、最后实测。 |
+| 5 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | 当前 UI 主题与布局；其中旧计数/旧哈希只是 v1.4 当时值。 |
+| 6 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | 当前交互和 API 契约核心：Prepare→Export、取消、重复导出、失败保护。 |
+| 7 | [docs/01_需求规格.md](docs/01_需求规格.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)、[docs/03_验收用例.md](docs/03_验收用例.md)、[docs/04_实现与验收记录.md](docs/04_实现与验收记录.md) | 需求/用例/验收总表。它们有历史章节：认顶部“当前/覆盖条款”、§10–§12 与状态标注；不要把旧计数、旧按钮、旧哈希当当前。 |
+| 8 | [docs/05_v1.2_两阶段筛选与拖放.md](docs/05_v1.2_两阶段筛选与拖放.md) | **仅历史**：早先“筛选门板/修改”两按钮已废弃，拖放入口与 v1.1 双位置 KMFX 规则仍延续。 |
+
+仓库外的早期分析稿/清单/CSV 是 v0 草稿，不是现行规则；真实样本/截图/参考只用于本地回归，绝不进公开库。
+
+### 源码阅读路线
+
+1. `tests/KujialeJsonPostProcessor.Tests/Program.cs`：自写 console harness；先看 Main 的测试名清单，再看 `TestOpenDirectionFallback`、`TestPrepareInMemoryAndRepeatedExport`、`TestPrepareGuardAndExportFailures` 等断言，最快知道边界。
+2. `src/KujialeJsonPostProcessor.Core/PostProcessor.cs`：`ScreenFile`（只读）→ `PrepareModification`（纯内存，先按 Screening input SHA 守卫）→ `ExportPrepared`（唯一落盘，路径守卫/复核/原子写）；匹配入口 `FindKmfMatches` 在 v1.5 加零主命中 openDirection 回退，`ValidateTargetKmf` 仍共用。`RawJson.cs` 负责严格解析+原始字节区间；`Models.cs` 是结果/报告模型。`ProcessFile` 只是旧兼容包装，v1.3+ UI 不再调用它。
+3. `src/KujialeJsonPostProcessor.App/MainForm.cs`：拖放/选择、`_prepared`/`_lastExportPath`/`BusyAction`、`ModifyNamesAsync`、`ExportAsync`、按钮启用与焦点；`ScreeningReportForm.cs`（筛选确认）、`ReportForm.cs`（未导出报告）、`ErrorDialog.cs`（fail-closed 错误）、`UiTheme.cs`（当前主题/圆角）。
+
+## 3. 最容易被后来者踩坏的约束
+
+- **不要重排成“确认即写盘”**：确认修改后只显示“已完成，尚未导出 / 已写入文件：否”；退出报告只关窗，不自动导出；只有 SaveFileDialog 确认后的 `ExportPrepared` 才写。成功后待导出结果保留，可反复导出。
+- **不要改回全量 JSON 序列化**：`RawJson` 原始字节 patch 是字节保真的关键（BOM、空白、转义、1190.0 等原写法必须保留）。临时文件同目录 GUID、Flush(true)、回读比较+规则复核、原子移动、失败清理。
+- **不要弄反 v1.5 优先级**：`name==KMFX` 任一处存在就完全不用 active openDirection；不可用 `simpleName==KMFX` 替子件命中；中间件先排除；只改目标 modelName；不改父/ID/其他字段。
+- **不要恢复 v1.2 的独立筛选按钮**；v1.3/v1.4 的最终 UI 与状态机见 AGENTS §4.3/4.4。界面文案不能把“确认修改”说成已写入。
+- 改 UI 要真实截图（初始/载入/筛选确认/未导出/退出后/导出成功/错误/最小宽度）；视觉证据只存私有。改规则/计数要同步测试、README/docs/AGENTS/**handoff-baseline.json**。改动前确认用户新要求；完成后重新 publish、更新版本与哈希，commit + push。
+
+## 4. 已验证基线（2026-12-18，v1.5.0）
+
+| 项 | 值 |
+|---|---|
+| 最终 release exe（被 .gitignore 忽略，本地 `release\酷家乐JSON后处理.exe`） | 62,644,847 字节；SHA-256 `4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758`；FileVersion 1.5.0.0 / ProductVersion 1.5.0 |
+| 公开无参测试（纯合成，不需私有） | 21 passed / 0 failed / 4 skipped |
+| 私有完整回归（本地真实样本+归档参考；公开脚本可选传入） | 25 passed / 0 failed / 0 skipped（旧 v1.1 金标准仍原样通过） |
+| v1.5 新格式真实样本私有回归（不在公开库） | 86/4/8/8/4/4/4/0（扫描/父/直接子/命中/排除/目标/改名/已符合）；4目标：斜切平板门→左开门板、J型拉手门板-另加工→右开门板、平板门→左开门板、平板门→右开门板 |
+| v1.5 新格式私有参考输出 | 1,499,818 字节；SHA-256 `64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a`（与真实 GUI 导出字节一致）；输入 1,499,829 字节 SHA `a2644661…b448` 未改 |
+| 旧 v1.1 金标准参考 | 5,719,061 字节；SHA-256 `0eb23d447781e1cebd3afe30639907679b46d4fb32fdf20bf877b4038d6889ca` |
+
+确知未覆盖：真实鼠标从资源管理器拖拽的人工体验（只有 v1.2 事件探针结论）、第二台干净机/断网、代码签名、GUI 手工过期输入（过期输入由单测覆盖）。不要把这些说成已通过。
+
+## 5. 需要变动时的最短闭环
+
+1. 复述需求/约束并确认；保留 v1.3 交互、v1.4 布局、v1.5 规则优先级。
+2. 改最小范围；先补合成测试（不依赖私有样本）。
+3. 跑公开测试；如有维护者私有资料，另跑完整回归/GUI 验证；不要修改原始输入或既有默认输出文件。
+4. 更新版本号（App csproj 的 Version/FileVersion）、相关 docs/README/AGENTS、**handoff-baseline.json**；出版后更新 exe 大小/SHA。
+5. `git diff --check`；检查新增文档无真实路径/客户名；commit + push。推送代理不通时仅对单次命令覆盖，不改全局配置。
+
+```powershell
+dotnet build src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release
+dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release
+dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release -r win-x64 --self-contained true -o release
+# 分发只保留 release\酷家乐JSON后处理.exe（SDK 可能多给未用 WPF DLL）；release 不入 Git。
+```
+
+默认抓取远端前，先读本机工作区的本地 AGENTS（若有）了解便携 SDK/环境/私有路径；不要把那些本机路径粘贴进公开仓库。

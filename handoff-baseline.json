@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "preparedOn": "2026-12-19",
+  "product": "酷家乐JSON后处理",
+  "version": "1.5.0",
+  "verifiedCodeCommit": "20b9a7445c2069700c2e50cb36ca6199fef4dd9e",
+  "release": {
+    "relativePath": "release/酷家乐JSON后处理.exe",
+    "bytes": 62644847,
+    "sha256": "4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758",
+    "fileVersion": "1.5.0.0",
+    "productVersion": "1.5.0",
+    "ignoredByGit": true
+  },
+  "tests": {
+    "publicSuite": {
+      "passed": 21,
+      "failed": 0,
+      "skipped": 4,
+      "mode": "no arguments; synthetic only"
+    },
+    "privateFullSuite": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0,
+      "mode": "two path arguments: legacy real sample + archived v1.0 reference"
+    }
+  },
+  "privateBaselines": {
+    "v15NewFormat": {
+      "inputBytes": 1499829,
+      "inputSha256": "a2644661b101a7cd3c46f615aba6d00b6edc2eb5c6a5a2346e05238a0771b448",
+      "referenceOutputBytes": 1499818,
+      "referenceOutputSha256": "64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a",
+      "summary": {
+        "ScannedModels": 86,
+        "QualifiedParents": 4,
+        "DirectChildren": 8,
+        "MatchedCandidates": 8,
+        "ExcludedMiddle": 4,
+        "FinalTargets": 4,
+        "Modified": 4,
+        "AlreadyConforming": 0
+      },
+      "privacy": "Private local validation only; files are not in this public repository."
+    },
+    "v11LegacyGolden": {
+      "inputBytes": 5719097,
+      "inputSha256": "34ffcacb0ad30458b3a4f83a97c73809d75730a40745b756d2bf202f04cf76aa",
+      "referenceOutputBytes": 5719061,
+      "referenceOutputSha256": "0eb23d447781e1cebd3afe30639907679b46d4fb32fdf20bf877b4038d6889ca",
+      "summary": {
+        "ScannedModels": 366,
+        "QualifiedParents": 10,
+        "DirectChildren": 16,
+        "MatchedCandidates": 12,
+        "ExcludedMiddle": 6,
+        "FinalTargets": 6,
+        "Modified": 5,
+        "AlreadyConforming": 1
+      }
+    },
+    "v10ArchivedReference": {
+      "referenceOutputBytes": 5687946,
+      "referenceOutputSha256": "6ccfd679eb61777528a436d19016e758b992ba19b1b9e181915432a4ec29032e"
+    }
+  },
+  "residualNotVerified": [
+    "real mouse drag-and-drop from Explorer by a human (only synthetic event probe in v1.2)",
+    "second clean machine / offline run",
+    "code signing",
+    "GUI manual stale-input scenario (covered by unit tests)"
+  ],
+  "requiredFiles": [
+    "HANDOFF.md",
+    "handoff-baseline.json",
+    "AGENTS.md",
+    "README.md",
+    "LICENSE",
+    "scripts/handoff-check.ps1",
+    "docs/01_需求规格.md",
+    "docs/02_界面流程与原型.md",
+    "docs/03_验收用例.md",
+    "docs/04_实现与验收记录.md",
+    "docs/05_v1.2_两阶段筛选与拖放.md",
+    "docs/06_v1.3_确认不落盘与重复导出.md",
+    "docs/07_v1.4_界面重排与美化.md",
+    "docs/08_v1.5_openDirection回退兼容.md",
+    "src/KujialeJsonPostProcessor.Core/PostProcessor.cs",
+    "src/KujialeJsonPostProcessor.Core/RawJson.cs",
+    "src/KujialeJsonPostProcessor.Core/Models.cs",
+    "src/KujialeJsonPostProcessor.Core/AssemblyInfo.cs",
+    "src/KujialeJsonPostProcessor.Core/KujialeJsonPostProcessor.Core.csproj",
+    "src/KujialeJsonPostProcessor.App/MainForm.cs",
+    "src/KujialeJsonPostProcessor.App/Program.cs",
+    "src/KujialeJsonPostProcessor.App/ScreeningReportForm.cs",
+    "src/KujialeJsonPostProcessor.App/ReportForm.cs",
+    "src/KujialeJsonPostProcessor.App/ErrorDialog.cs",
+    "src/KujialeJsonPostProcessor.App/UiTheme.cs",
+    "src/KujialeJsonPostProcessor.App/KujialeJsonPostProcessor.App.csproj",
+    "tests/KujialeJsonPostProcessor.Tests/Program.cs",
+    "tests/KujialeJsonPostProcessor.Tests/KujialeJsonPostProcessor.Tests.csproj"
+  ],
+  "snapshotNotice": "Private baseline hashes are snapshots validated on 2026-12-18/earlier. A live file may be updated by the user after validation; a hash mismatch is not a code regression. Use -V15Sample/-V15Reference only against an exact archived snapshot, never overwrite the live file to make it pass."
+}

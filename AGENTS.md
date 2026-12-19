@@ -1,6 +1,7 @@
 # AGENTS.md — 给后续 agent 的接手说明
 
-> 更新时间：2026-12-18　当前版本：**v1.5.0**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互 + v1.4 UI 重排美化；v1.5.0 为子件 openDirection 回退兼容增量）。
+> 更新时间：2026-12-19（交接包）　当前版本：**v1.5.0**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互 + v1.4 UI 重排美化；v1.5.0 为子件 openDirection 回退兼容增量）。
+> **新 Agent 第一步**：读 [HANDOFF.md](HANDOFF.md) → 本文件 → [handoff-baseline.json](handoff-baseline.json)，再跑 `pwsh -NoProfile -File scripts\handoff-check.ps1`。
 > 修改前读完本文件，再读 [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md)、[docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md)、[docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md)、[README.md](README.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)。用户新的明确要求优先；改完行为同步版本号、测试与文档。
 
 ## 1. 项目是什么
@@ -14,6 +15,9 @@
 
 | 文档 | 用途 |
 |---|---|
+| [HANDOFF.md](HANDOFF.md) | **新 Agent 第一入口**：10分钟接手顺序、复读地图、验证命令、红线、接手复述格式 |
+| [handoff-baseline.json](handoff-baseline.json) | 机器可读已验证基线；交接自检脚本直接读取 |
+| [scripts/handoff-check.ps1](scripts/handoff-check.ps1) | 本机/克隆自检：必需文件、版本、链接、Git、可选 exe SHA、公开发布测试与可选私有基线 |
 | [README.md](README.md) | 对外功能、构建/测试命令、当前 exe 哈希 |
 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | **当前规则增量（最重要）**：新格式根因、零主命中回退、4 目标基线、最终 exe/实测 |
 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | 当前 UI 布局/主题（v1.5 沿用；仅位置列宽174→220）；其20/24与v1.4哈希为历史 |
@@ -95,7 +99,8 @@ dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csp
 
 - SDK 会多出未用的 WPF 原生 DLL；分发只保留 release\酷家乐JSON后处理.exe（release/ 已忽略，不提交）。csproj：PublishSingleFile/SelfContained/IncludeNativeLibrariesForSelfExtract=false/IncludeSourceRevisionInInformationalVersion=false。
 - 本机维护者便携 SDK 与可写环境前缀在仓库外本地工作区 AGENTS；不是公开要求。工作区 exe 若继承 Low Mandatory Level 写入会 Access denied，可 icacls "<exe>" /setintegritylevel Medium。不要在测试中写原始输入。
-- 改测试计数必须同步 README/docs/01/03/04/06 等。tests 的无参模式必须能公开独立跑，私有金标准缺参自动 skip。
+- 改测试计数必须同步 README/docs/01/03/04/06 等，并更新 `handoff-baseline.json` 对应期望；tests 的无参模式必须能公开独立跑，私有金标准缺参自动 skip。
+- 交接自检：`pwsh -NoProfile -File scripts\handoff-check.ps1`（可使用 `-Dotnet` 指向本机 SDK；`-RequireClean -RequireRelease` 严格；可选私有样本/归档参考与 v1.5 快照哈希核对参数见脚本 param 区）。仅当路径指向与 baseline 完全一致的历史快照时才可传 v1.5 私有基线路标；活样本被用户更新不是代码回归，先报告，不要改金标准去凑通过。
 
 ## 6. 没做完别冒称
 
