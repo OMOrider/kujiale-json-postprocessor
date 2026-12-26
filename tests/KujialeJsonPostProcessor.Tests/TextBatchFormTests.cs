@@ -338,7 +338,8 @@ internal static partial class Program
         main.Show();
         Application.DoEvents();
         AssertEqual("拆单JSON后处理", main.Text, "new product window title");
-        AssertTrue(main.MinimumSize == new Size(900, 760), "minimum window leaves room for the top nav plus both door path fields");
+        AssertTrue(main.MinimumSize.Width >= 900 && main.MinimumSize.Height >= 760,
+            $"minimum window is at least designed 900x760 at current DPI (actual {main.MinimumSize.Width}x{main.MinimumSize.Height}, device DPI {main.DeviceDpi}, screen {SystemInformation.PrimaryMonitorSize.Width}x{SystemInformation.PrimaryMonitorSize.Height})");
         AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆单JSON后处理"), "new product title is visible in the header");
         AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆"), "new brand monogram replaces old K mark");
         AssertTrue(!DescendantLabels(main).Any(l => l.Text.Contains("酷家乐JSON后处理", StringComparison.Ordinal)), "old product name is gone from UI labels");
