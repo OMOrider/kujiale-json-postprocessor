@@ -149,7 +149,7 @@ dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csp
 ## 7. 当前交付事实（2026-12-26 v2.1.0）
 
 - 功能改动完成后 commit 到 main，最终 commit hash 用 git log -1 查看（勿依赖文档写死当前值）。公开仓库仅源文件/合成测试/脱敏文档；release 与私料被忽略。
-- 最终 v2.1.0 发布 exe（仅本地 release，不入 Git）：**66,388,789 字节**，SHA-256 `7b737877a93e2f6a5b33d3f187ed672667a753b73480815d3a77f6834cb8125d`；FileVersion 2.1.0.0 / ProductVersion 2.1.0；ProductName/FileDescription「拆单JSON后处理」；release 目录仅此单 exe；旧 v2.0.0 exe 已备份到仓库外。已验证代码提交 `{{CODE_COMMIT}}`。
+- 最终 v2.1.0 发布 exe（仅本地 release，不入 Git）：**66,388,789 字节**，SHA-256 `7b737877a93e2f6a5b33d3f187ed672667a753b73480815d3a77f6834cb8125d`；FileVersion 2.1.0.0 / ProductVersion 2.1.0；ProductName/FileDescription「拆单JSON后处理」；release 目录仅此单 exe；旧 v2.0.0 exe 已备份到仓库外。已验证代码提交 `91134df28a1ea0e108e62f590e4569b49c98443d`。
 - v2.1.0 自动化与验收：公开 **37 passed / 0 failed / 4 skipped** 通过；完整两参逻辑注册 **41**，无旧 KMFX 私有 fixture 未重跑；真实样本 `MATERIAL SAMPLE PASS: groups=7 strings=21` 通过；Release build 0 warnings/0 errors；仓库外 Application.Run+DrawToBitmap 13张合成预览与真实 exe 启动/响应/关闭冒烟通过。未做真实手工逐页点击、hover、系统剪贴板端到端；125%/150%高DPI、第二台干净机/断网/代码签名未验。实际构建、公开测试、回放和 publish 均因当前工作站仓库目录 ACL 不能写 obj 而用工作区外可写镜像；未改 ACL。详见 docs/12。
 - v2.0.0 历史：66,387,276 字节，SHA-256 `93a3ba076237017930da4b51547424487c304c9e7734b04fe17ea5740e52ea34`；FileVersion 2.0.0.0 / ProductVersion 2.0.0；代码提交 `89b658080e279ad1d9c2a4aff95cec7b5f027fda`；公开37/0/4；旧品牌/双导航/旧视觉的当时记录见 docs/11。
 - v1.6.0 历史发布 exe（仅本地 release，不入 Git）：66,385,194 字节，SHA-256 `37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011`；FileVersion 1.6.0.0 / ProductVersion 1.6.0；publish 目录仅此单 exe。 代码提交 `03c956f38373bf526c508e5589a8a41b85492d43`。

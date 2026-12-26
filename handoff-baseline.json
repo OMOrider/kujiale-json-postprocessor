@@ -3,7 +3,7 @@
   "preparedOn": "2026-12-26",
   "product": "拆单JSON后处理",
   "version": "2.1.0",
-  "verifiedCodeCommit": "{{CODE_COMMIT}}",
+  "verifiedCodeCommit": "91134df28a1ea0e108e62f590e4569b49c98443d",
   "release": {
     "relativePath": "release/拆单JSON后处理.exe",
     "bytes": 66388789,
