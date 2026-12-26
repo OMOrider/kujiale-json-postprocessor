@@ -335,13 +335,11 @@ internal static partial class Program
     private static void TestMainFormTopNavigationAndInitialState()
     {
         using var main = new MainForm();
-        Size designedMinimum = main.MinimumSize;
         main.Show();
         Application.DoEvents();
         AssertEqual("拆单JSON后处理", main.Text, "new product window title");
-        AssertEqual(new Size(900, 760), designedMinimum, "designed minimum window leaves room for the top nav plus both door path fields");
-        // Windows caps MinimumSize to the desktop working area (the 1024x768 GitHub runner reports 900x718 after Show).
-        // Check the intent at the actual minimum rather than assuming the desktop can honor 900x760 pixels.
+        // Windows caps MinimumSize to the desktop track size even before Show (the 1024x768 GitHub runner reports 900x718).
+        // Check the intent at the actual minimum instead of requiring display-dependent 900x760 pixels.
         main.Size = main.MinimumSize;
         Application.DoEvents();
         TextBox minimumInput = FindMaterialControl<TextBox>(main, "txtInputPath");
