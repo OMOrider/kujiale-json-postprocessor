@@ -1,6 +1,6 @@
 # HANDOFF — 新 Agent 接手启动卡
 
-> 最后整理：2026-12-26（v2.1.0 桌面视觉与产品文案升级）　代码基线：**v2.1.0**　已验证代码提交：`91134df28a1ea0e108e62f590e4569b49c98443d`。之后若有只改文档/交接材料的提交，当前 HEAD 用 `git log -1` 查。
+> 最后整理：2026-12-26（v2.1.0 桌面视觉与产品文案升级）　代码基线：**v2.1.0**　已验证代码提交：`0675dbe7f5cf4a5eca087c365e9caa3ef65e3909`（应用/界面代码仍为 `91134df28a1ea0e108e62f590e4569b49c98443d`；`0675dbe` 只修 CI 环境敏感的窗口断言）。之后若有只改文档/交接材料的提交，当前 HEAD 用 `git log -1` 查。
 > 本文是接手入口；完整约束仍以 [AGENTS.md](AGENTS.md) 为准。用户的新要求 > 仓库内现行规则/测试/代码 > 历史文档。若不同来源矛盾，先停下向用户报告，不要凭印象猜。
 
 ## 0. 先记住这 9 条
@@ -81,9 +81,9 @@ README 首页已按 beautify-github-readme 做 README-mode 优化：hero（[hero
 | 历史 v2.0.0 exe | 66,387,276 字节；SHA-256 `93a3ba076237017930da4b51547424487c304c9e7734b04fe17ea5740e52ea34`；FileVersion 2.0.0.0 / ProductVersion 2.0.0；代码提交 `89b658080e279ad1d9c2a4aff95cec7b5f027fda`；旧视觉/旧文案已由 docs/12 覆盖。 |
 | 历史 v1.6.0 exe | 66,385,194 字节；SHA-256 `37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011`；FileVersion 1.6.0.0 / ProductVersion 1.6.0。公开 35/0/4、完整注册 39 未重跑；旧窗口/剪贴板手动冒烟因审批超时未做。 |
 
-v2.1.0 验证补充：干净工作区镜像 Release build 0 warnings/0 errors；公开 37/0/4、真实样本 7/21 在最终代码后重跑通过。预览为仓库外 Application.Run 真实消息循环 + DrawToBitmap 的合成数据渲染；发布 exe 做了真实启动/响应/正常关闭冒烟。因本工作站仓库目录 ACL 不能写 obj，实际构建/测试/回放/publish 全在工作区外可写镜像执行；未改 ACL。详见 docs/12。 README 首页随后按 skill 做 docs-only 重排/配图：官方 audit PASS，GitHub API GFM 本地 980/360 预览通过；不改 App 版本/exe/测试。
+v2.1.0 验证补充：干净工作区镜像 Release build 0 warnings/0 errors；公开 37/0/4、真实样本 7/21 在最终代码后重跑通过。预览为仓库外 Application.Run 真实消息循环 + DrawToBitmap 的合成数据渲染；发布 exe 做了真实启动/响应/正常关闭冒烟。因本工作站仓库目录 ACL 不能写 obj，实际构建/测试/回放/publish 全在工作区外可写镜像执行；未改 ACL。详见 docs/12。 README 首页随后按 skill 做 docs-only 重排/配图：官方 audit PASS，GitHub API GFM 本地 980/360 预览通过；不改 App 版本/exe/测试。 GitHub Actions windows-latest 整套 workflow 已实际通过（2026-12-26 run 51924174714，commit `0675dbe7f5cf4a5eca087c365e9caa3ef65e3909`）：build/public suite/publish/handoff 全 success；首跑发现 1024×768 runner 将窗口最小高度夹为 900×718，测试改为实际最小窗口下检查门板两个路径框可见，仅改测试。
 
-确知未覆盖：v2.1.0 私有完整金标准（41注册）未重跑；无真实手工逐页点击、逐项 hover 或系统剪贴板端到端（仅发布 exe 启动/响应/关闭冒烟与仓库外 Application.Run 预览）；125%/150% 高 DPI 实机、第二台干净机/断网、代码签名、GitHub Actions 云端实跑、真实鼠标从 Explorer 拖拽未验。旧 v1.5.1/v1.6.0 的验证状态不是当前。v1.5.1 SmartScreen 发布 exe 阻断历史见 docs/09。
+确知未覆盖：v2.1.0 私有完整金标准（41注册）未重跑；无真实手工逐页点击、逐项 hover 或系统剪贴板端到端（仅发布 exe 启动/响应/关闭冒烟与仓库外 Application.Run 预览）；125%/150% 高 DPI 实机、第二台干净机/断网、代码签名、真实鼠标从 Explorer 拖拽未验。旧 v1.5.1/v1.6.0 的验证状态不是当前。v1.5.1 SmartScreen 发布 exe 阻断历史见 docs/09。
 
 ## 5. 需要变动时的最短闭环
 

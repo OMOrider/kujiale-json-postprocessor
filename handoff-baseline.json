@@ -3,7 +3,7 @@
   "preparedOn": "2026-12-26",
   "product": "拆单JSON后处理",
   "version": "2.1.0",
-  "verifiedCodeCommit": "91134df28a1ea0e108e62f590e4569b49c98443d",
+  "verifiedCodeCommit": "0675dbe7f5cf4a5eca087c365e9caa3ef65e3909",
   "release": {
     "relativePath": "release/拆单JSON后处理.exe",
     "bytes": 66388789,
@@ -144,5 +144,14 @@
     "assets/readme/material-before.png",
     "assets/readme/material-after.png"
   ],
-  "snapshotNotice": "Private baseline hashes are snapshots validated on 2026-12-18/earlier. A live file may be updated by the user after validation; a hash mismatch is not a code regression. Use -V15Sample/-V15Reference only against an exact archived snapshot, never overwrite the live file to make it pass."
+  "snapshotNotice": "Private baseline hashes are snapshots validated on 2026-12-18/earlier. A live file may be updated by the user after validation; a hash mismatch is not a code regression. Use -V15Sample/-V15Reference only against an exact archived snapshot, never overwrite the live file to make it pass.",
+  "ciVerification": {
+    "provider": "GitHub Actions",
+    "workflow": "build-and-test",
+    "runId": 51924174714,
+    "commit": "0675dbe7f5cf4a5eca087c365e9caa3ef65e3909",
+    "result": "success",
+    "verifiedOn": "2026-12-26",
+    "scope": "windows-latest, .NET 8.0.x: build, public regression suite, self-contained publish, handoff metadata/links; private fixtures not run"
+  }
 }
