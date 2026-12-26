@@ -108,7 +108,8 @@ assets/readme/
 - 两张图必须有 `viewBox`、`<title>`、`<desc>`，README 的 `<img>` 必须有完整语义 alt；不得加入 `<script>`、`foreignObject`、远程字体/图片或把关键说明只藏在图中。正文、命令、链接和方向映射仍保留可检索的 Markdown。
 - 改 SVG 或流程文案时，先对照 §4.1/§4.3 的现行规则，不要让图片与代码分叉。保持 1200 单位 viewBox，并按 900px GitHub 内容宽度检查 light/dark，再检查 360px 窄屏、文本裁切和页面横向溢出；手机端所需关键细节必须同时存在于相邻 Markdown。
 - 仅 README 展示的独立改版属于文档范围：**不要单独因此改 App 版本、exe/SHA 或测试期望**。若 README/SVG 随产品界面一起改版（如 v2.1.0），跟随同一次版本闭环并同步 docs12/基线。
-- `handoff-baseline.json.requiredFiles` 已包含两张 SVG，交接自检会检查其存在；图片/alt/SVG 基础审计和本地预览文件留在仓库外，不提交临时截图或渲染工具。
+- `handoff-baseline.json.requiredFiles` 已包含 hero/workflow 两张 SVG、两个合成 UI 截图 `preview-door.png` / `preview-material.png`，以及用户明确要求用于 README「修正材质字段 → 在晨丰里的效果 → 处理界面 → 粘贴回晨丰后的结构」的两张真实前后对比 `material-before.png` / `material-after.png`；交接自检会检查它们存在。合成 UI 截图只来自仓库外 `Application.Run` 预览（C:\Demo 是统一示意路径）；真实对比由项目作者提供，截图含真实材质字段/账号区域，公开用图仅遮罩右上账号名，除 README 图片外不得把其真实值抄入文本/alt/测试夹具。改图时注意不复用含本地路径的旧截图；临时预览 HTML/截图/审计工具留在仓库外。
+- 2026-12-26 v2.1.0 README 首页按 beautify-github-readme 做 README-mode 优化（docs-only）：hero 改为「拆」徽章 + v2.1 tokens + 两项处理示例（1200×402）；新增两张合成数据的真实 UI 截图；workflow 色值对齐 v2.1；KMFX 六列表改移动安全单句；README 先给价值/真实截图，再给功能步骤/写盘边界/构建/docs。之后按用户要求将两张晨丰材质对接前后对比（material-before/after.png）嵌入修正材质字段：处理前图/说明在前 → 处理界面/步骤 → 粘贴回晨丰后的结构（after 图）。`audit_readme.py` PASS；GitHub Markdown API GFM 本地 980/360 预览六图加载、页面无横向溢出（仅 pre 内长代码可横滚）；未在远端 GitHub 实机检查。此 docs-only 改动不升版本、不改 exe/哈希/测试期望。
 - 2026-12-19 README 随后精简为对外首页：只保留产品定位、使用流程、运行/构建与少量文档入口。规则细节、验证基线、FAQ、接手索引和仓库范围分别由 docs/01/08/09、HANDOFF、AGENTS 与 handoff-baseline 负责，不要重新塞回 README；单纯的 README 更新属于 docs-only；v2.1.0 是与 App 视觉同次发布，已由 docs12 记录。
 
 ### 4.6 v2.0.0 材质文本工作区（独立纯内存，不得回退）

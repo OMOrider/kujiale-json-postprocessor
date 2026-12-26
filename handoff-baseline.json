@@ -31,8 +31,8 @@
     "format": "static deterministic SVG",
     "hero": "assets/readme/hero.svg",
     "workflow": "assets/readme/workflow.svg",
-    "previewVerified": "v2.1.0 README/hero/workflow wording refresh checked as valid SVG locally; no remote GitHub/narrow preview re-run",
-    "runtimeImpact": "v2.1.0 App UI/product-copy release; README and dashboard visuals synced in the same release"
+    "previewVerified": "README-mode refresh: GitHub Markdown API gfm + local github-markdown-light.css; 980px and 360px previews loaded all 6 images with no page horizontal overflow (only long code pre horizontal scroll); user-provided real material before/after screenshots have only the account name masked; not re-previewed on live remote GitHub",
+    "runtimeImpact": "v2.1.0 app UI release; subsequent README-only visual/content refresh is docs-only and leaves app version/exe/tests unchanged"
   },
   "privateBaselines": {
     "v15NewFormat": {
@@ -138,7 +138,11 @@
     "src/KujialeJsonPostProcessor.App/DoorRenameWorkspace.cs",
     "src/KujialeJsonPostProcessor.App/MaterialTextWorkspace.cs",
     "docs/11_v2.0.0_改名与顶部双导航.md",
-    "docs/12_v2.1.0_桌面视觉与文案升级.md"
+    "docs/12_v2.1.0_桌面视觉与文案升级.md",
+    "assets/readme/preview-door.png",
+    "assets/readme/preview-material.png",
+    "assets/readme/material-before.png",
+    "assets/readme/material-after.png"
   ],
   "snapshotNotice": "Private baseline hashes are snapshots validated on 2026-12-18/earlier. A live file may be updated by the user after validation; a hash mismatch is not a code regression. Use -V15Sample/-V15Reference only against an exact archived snapshot, never overwrite the live file to make it pass."
 }

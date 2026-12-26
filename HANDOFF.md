@@ -42,14 +42,14 @@ pwsh -NoProfile -File .\scripts\handoff-check.ps1
 | 4 | [docs/11_v2.0.0_改名与顶部双导航.md](docs/11_v2.0.0_改名与顶部双导航.md) | **v2.0.0 双导航结构基线（仍现行）**：新品牌/顶部双导航/两常驻工作区、busy 守卫、最小 900×760、旧视觉/旧文案与 v2.0.0 哈希为当时事实（现由 docs/12 覆盖）。 |
 | 5 | [docs/10_v1.6_粘贴JSON材质字段修正.md](docs/10_v1.6_粘贴JSON材质字段修正.md) | **v1.6 材质合同（仍现行）**：精确三元组、重复属性/严格失败/显式复制状态、真实样本回放；35/4 与 TextBatchForm/链接为当时历史（已由 docs/11 覆盖）。 |
 | 6 | [docs/09_v1.5.1_安全与发布加固.md](docs/09_v1.5.1_安全与发布加固.md) | **v1.5.1 文件流程安全基线**：原文件身份、精确数值、原子不覆盖、清理反馈；26/4 为历史。 |
-| 7 | [README.md](README.md) | 精简对外首页：v2.1.0「门板改名与材质修正，一窗完成」、运行/构建与少量文档入口；验证基线/接手细节见正式文档。 |
+| 7 | [README.md](README.md) | 对外首页（v2.1.0）：新 hero + 两张合成数据真实 UI 截图，按修改门板名称/修正材质字段两条路径给步骤与写盘边界，再给运行/构建与少量文档入口；验证基线/接手细节见正式文档。 |
 | 8 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | 业务规则增量：新格式为何0筛选、窄回退、4目标基线；测试数/exe是当时历史。 |
 | 9 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | v1.4 历史 UI 主题/对话框；其 footer 位置/尺寸/品牌/视觉已被 v2.0.0 顶部双导航与 v2.1.0 当前视觉替代，旧计数只是当时值。 |
 | 10 | [docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md) | 交互/API 契约核心：Prepare→Export、取消、重复导出、失败保护（v1.5.1 覆盖见 docs/09，文本见 docs/10，外壳见 docs/11，视觉见 docs/12）。 |
 | 11 | [docs/01_需求规格.md](docs/01_需求规格.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)、[docs/03_验收用例.md](docs/03_验收用例.md)、[docs/04_实现与验收记录.md](docs/04_实现与验收记录.md) | 需求/用例/验收总表。顶部有现行覆盖声明；旧计数/旧按钮/旧哈希只作历史。 |
 | 12 | [docs/05_v1.2_两阶段筛选与拖放.md](docs/05_v1.2_两阶段筛选与拖放.md) | **仅历史**：早先“筛选门板/修改”两按钮已废弃，拖放入口与 v1.1 双位置 KMFX 规则仍延续。 |
 
-README 的两张静态 SVG（[hero](assets/readme/hero.svg)、[workflow](assets/readme/workflow.svg)）已随 v2.1.0 同步对外文案：hero 的副题是“门板改名与材质修正，一窗完成”，workflow 是修改门板名称的五步、关闭报告与唯一写盘边界（材质结果只有复制才写剪贴板）。维护约束见 AGENTS §4.5。
+README 首页已按 beautify-github-readme 做 README-mode 优化：hero（[hero](assets/readme/hero.svg)）是「拆」徽章/v2.1.0 tokens/两项处理示例，配两张公开合成截图 [preview-door](assets/readme/preview-door.png)、[preview-material](assets/readme/preview-material.png)；「修正材质字段」另有用户要求加入的两张晨丰前后对比（仅遮罩右上账号名）：[处理前 material-before](assets/readme/material-before.png) 与说明在开头，然后“处理界面”截图/步骤，最后是 [粘贴回晨丰后的结构 material-after](assets/readme/material-after.png)；[workflow](assets/readme/workflow.svg) 是修改门板名称五步/关闭报告/唯一写盘边界，色值对齐 v2.1。`audit_readme.py` PASS；GitHub Markdown API GFM 的 980px/360px 本地预览六图加载、无页面横向溢出（仅 pre 内长代码可横滚）。未在远端 GitHub 实机复查；维护约束见 AGENTS §4.5。
 
 ### 源码阅读路线
 
@@ -81,7 +81,7 @@ README 的两张静态 SVG（[hero](assets/readme/hero.svg)、[workflow](assets/
 | 历史 v2.0.0 exe | 66,387,276 字节；SHA-256 `93a3ba076237017930da4b51547424487c304c9e7734b04fe17ea5740e52ea34`；FileVersion 2.0.0.0 / ProductVersion 2.0.0；代码提交 `89b658080e279ad1d9c2a4aff95cec7b5f027fda`；旧视觉/旧文案已由 docs/12 覆盖。 |
 | 历史 v1.6.0 exe | 66,385,194 字节；SHA-256 `37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011`；FileVersion 1.6.0.0 / ProductVersion 1.6.0。公开 35/0/4、完整注册 39 未重跑；旧窗口/剪贴板手动冒烟因审批超时未做。 |
 
-v2.1.0 验证补充：干净工作区镜像 Release build 0 warnings/0 errors；公开 37/0/4、真实样本 7/21 在最终代码后重跑通过。预览为仓库外 Application.Run 真实消息循环 + DrawToBitmap 的合成数据渲染；发布 exe 做了真实启动/响应/正常关闭冒烟。因本工作站仓库目录 ACL 不能写 obj，实际构建/测试/回放/publish 全在工作区外可写镜像执行；未改 ACL。详见 docs/12。
+v2.1.0 验证补充：干净工作区镜像 Release build 0 warnings/0 errors；公开 37/0/4、真实样本 7/21 在最终代码后重跑通过。预览为仓库外 Application.Run 真实消息循环 + DrawToBitmap 的合成数据渲染；发布 exe 做了真实启动/响应/正常关闭冒烟。因本工作站仓库目录 ACL 不能写 obj，实际构建/测试/回放/publish 全在工作区外可写镜像执行；未改 ACL。详见 docs/12。 README 首页随后按 skill 做 docs-only 重排/配图：官方 audit PASS，GitHub API GFM 本地 980/360 预览通过；不改 App 版本/exe/测试。
 
 确知未覆盖：v2.1.0 私有完整金标准（41注册）未重跑；无真实手工逐页点击、逐项 hover 或系统剪贴板端到端（仅发布 exe 启动/响应/关闭冒烟与仓库外 Application.Run 预览）；125%/150% 高 DPI 实机、第二台干净机/断网、代码签名、GitHub Actions 云端实跑、真实鼠标从 Explorer 拖拽未验。旧 v1.5.1/v1.6.0 的验证状态不是当前。v1.5.1 SmartScreen 发布 exe 阻断历史见 docs/09。
 

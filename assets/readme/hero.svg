@@ -1,54 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="388" viewBox="0 0 1200 388" role="img" aria-labelledby="hero-title hero-desc">
-  <title id="hero-title">拆单JSON后处理 — 门板改名与材质字段修正</title>
-  <desc id="hero-desc">Windows x64 的本地桌面工具，在一扇窗口里完成门板改名与材质字段修正。修改门板名称按 KMFX 开门方向重命名门板：0 到 4 依次对应左开门板、右开门板、上开门板、下开门板和平板门；修正材质字段整理粘贴 JSON 的材质三元组。原文定点替换，文件导出才写盘，材质结果只有点击复制才写剪贴板。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="402" viewBox="0 0 1200 402" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">拆单JSON后处理 v2.1.0 — 修改门板名称 / 修正材质字段</title>
+  <desc id="hero-desc">拆单JSON后处理 v2.1.0：Windows x64 本地工具。修改门板名称时，KMFX 0 到 4 依次对应左开门板、右开门板、上开门板、下开门板、平板门；修正材质字段时，数组内连续三个字符串 ["旧基材", "品牌_花色", ""] 改成 ["品牌/花色", "品牌", "花色"]。原文定点替换，确认只在内存，导出才写盘。</desc>
   <defs>
-    <linearGradient id="hero-bg" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#0E2F49"/>
-      <stop offset="1" stop-color="#0F7078"/>
+    <linearGradient id="hero-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123C43"/>
+      <stop offset="1" stop-color="#155E63"/>
     </linearGradient>
-    <clipPath id="hero-clip"><rect width="1200" height="388" rx="28"/></clipPath>
   </defs>
-  <g clip-path="url(#hero-clip)">
-    <rect width="1200" height="388" fill="url(#hero-bg)"/>
-    <g fill="none" stroke="#9ADFDD" stroke-opacity="0.10">
-      <circle cx="1210" cy="-42" r="250" stroke-width="32"/>
-      <circle cx="1210" cy="-42" r="360" stroke-width="1.2"/>
-      <circle cx="1210" cy="-42" r="462" stroke-width="1.2"/>
+  <rect width="1200" height="402" rx="28" fill="url(#hero-bg)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="400.5" rx="27.25" fill="none" stroke="#4C8B8C" stroke-width="1.5"/>
+
+  <g id="brand">
+    <rect x="40" y="34" width="44" height="44" rx="12" fill="#0F766E" stroke="#6FC5B7" stroke-width="1.5"/>
+    <text x="62" y="65" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="27" font-weight="700" fill="#FFFFFF">拆</text>
+    <text x="98" y="54" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="18" letter-spacing="1" fill="#A9D7D3">WINDOWS x64  /  .NET 8  /  v2.1.0</text>
+    <text x="98" y="81" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#D6F0ED">拆单 JSON 后处理 · 本地处理</text>
+  </g>
+
+  <g id="title-block">
+    <text x="40" y="166" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="64" font-weight="800" letter-spacing="-1" fill="#FFFFFF">拆单JSON后处理</text>
+    <text x="42" y="214" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="26" font-weight="600" fill="#D9F1F2">原文定点替换，只改应改的字段。</text>
+    <line x1="40" y1="252" x2="610" y2="252" stroke="#4F9798" stroke-opacity="0.8" stroke-width="1.5"/>
+    <g font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#EAF6F4">
+      <circle cx="49" cy="279" r="4" fill="#6CDAC6"/><text x="62" y="286">输入只读</text>
+      <circle cx="187" cy="279" r="4" fill="#6CDAC6"/><text x="200" y="286">确认只在内存</text>
+      <circle cx="375" cy="279" r="4" fill="#6CDAC6"/><text x="388" y="286">导出才写盘</text>
     </g>
+    <text x="42" y="340" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="18" fill="#8EC7C4">input.json  →  后处理-input.json</text>
+  </g>
 
-    <!-- identity + promise -->
-    <rect x="56" y="32" width="52" height="52" rx="14" fill="#0C7A6A" stroke="#5BB8B1" stroke-width="1.5"/>
-    <text x="82" y="68" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="34" font-weight="700" fill="#FFFFFF">K</text>
-    <text x="122" y="53" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="18" letter-spacing="1.2" fill="#A9D9E1">WINDOWS x64  /  .NET 8  /  WINFORMS  /  v2.1.0</text>
-    <text x="122" y="77" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="19" font-weight="500" fill="#8FC3CF">拆单 JSON 工作台 · 本地处理</text>
+  <g id="operation-door" transform="translate(650 30)">
+    <rect width="508" height="160" rx="18" fill="#0C3038" stroke="#4C8B8C" stroke-width="1.4"/>
+    <text x="24" y="35" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="19" font-weight="700" letter-spacing="0.4" fill="#7ADDCA">一、修改门板名称</text>
+    <text x="24" y="74" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="25" font-weight="700" fill="#F8FDFC">KMFX 0–4  →  门板新名称</text>
+    <text x="24" y="111" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" fill="#D6EEEC">0 左开门板 · 1 右开门板 · 2 上开门板</text>
+    <text x="24" y="140" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" fill="#D6EEEC">3 下开门板 · 4 平板门</text>
+  </g>
 
-    <text x="56" y="151" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="61" font-weight="800" letter-spacing="-0.8" fill="#FFFFFF">拆单JSON后处理</text>
-    <text x="58" y="203" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="27" font-weight="600" fill="#D9F1F2">门板改名与材质修正，一窗完成。</text>
-    <text x="58" y="241" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="21" fill="#A9D9E1">原文定点替换，只改应改的字段。</text>
-
-    <line x1="56" y1="272" x2="572" y2="272" stroke="#84CAD1" stroke-opacity="0.30"/>
-    <g font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="20" font-weight="600" fill="#EBF8F8">
-      <circle cx="64" cy="307" r="4" fill="#7ADFD1"/>
-      <text x="78" y="314">输入只读</text>
-      <circle cx="216" cy="307" r="4" fill="#7ADFD1"/>
-      <text x="230" y="314">确认只在内存</text>
-      <circle cx="402" cy="307" r="4" fill="#7ADFD1"/>
-      <text x="416" y="314">导出才写盘</text>
-    </g>
-    <text x="58" y="350" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="18" fill="#8FC3CF">input.json  →  后处理-input.json</text>
-
-    <!-- native mapping: KMFX value to modelName -->
-    <rect x="630" y="30" width="514" height="328" rx="22" fill="#08253B" fill-opacity="0.64" stroke="#4A98A6" stroke-width="1.5"/>
-    <text x="654" y="69" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">KMFX 方向  →  新 modelName</text>
-    <line x1="654" y1="84" x2="1120" y2="84" stroke="#83CBD1" stroke-opacity="0.28"/>
-    <g font-family="'Segoe UI Symbol', 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="25" font-weight="600" fill="#F2FAFC">
-      <text x="654" y="122"><tspan font-family="ui-monospace, Consolas, monospace" font-size="22" fill="#8ADCCF">0</tspan><tspan x="696">←</tspan><tspan x="748">左开门板</tspan></text>
-      <text x="654" y="164"><tspan font-family="ui-monospace, Consolas, monospace" font-size="22" fill="#8ADCCF">1</tspan><tspan x="696">→</tspan><tspan x="748">右开门板</tspan></text>
-      <text x="654" y="206"><tspan font-family="ui-monospace, Consolas, monospace" font-size="22" fill="#8ADCCF">2</tspan><tspan x="696">↑</tspan><tspan x="748">上开门板</tspan></text>
-      <text x="654" y="248"><tspan font-family="ui-monospace, Consolas, monospace" font-size="22" fill="#8ADCCF">3</tspan><tspan x="696">↓</tspan><tspan x="748">下开门板</tspan></text>
-      <text x="654" y="290"><tspan font-family="ui-monospace, Consolas, monospace" font-size="22" fill="#8ADCCF">4</tspan><tspan x="696">▭</tspan><tspan x="748">平板门</tspan></text>
-    </g>
-    <line x1="654" y1="309" x2="1120" y2="309" stroke="#83CBD1" stroke-opacity="0.20"/>
-    <text x="654" y="337" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" fill="#9BCBD4">先校验 0–4，再映射；不猜方向。</text>
+  <g id="operation-material" transform="translate(650 202)">
+    <rect width="508" height="170" rx="18" fill="#0C3038" stroke="#4C8B8C" stroke-width="1.4"/>
+    <text x="24" y="35" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="19" font-weight="700" letter-spacing="0.4" fill="#7ADDCA">二、修正材质字段</text>
+    <text x="24" y="67" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" fill="#9FD7D2">数组里连续三个字符串</text>
+    <text x="24" y="99" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="19" fill="#E7F7F5">["旧基材", "品牌_花色", ""]</text>
+    <text x="24" y="122" font-family="'Segoe UI Symbol', 'Segoe UI', sans-serif" font-size="18" fill="#7ADDCA">↓</text>
+    <text x="24" y="154" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="19" fill="#E7F7F5">["品牌/花色", "品牌", "花色"]</text>
   </g>
 </svg>
