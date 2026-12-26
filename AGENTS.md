@@ -143,7 +143,7 @@ dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csp
 ## 7. 当前交付事实（2026-12-26 v1.6.0）
 
 - 功能改动完成后 commit 到 main，最终 commit hash 用 git log -1 查看（勿依赖文档写死当前值）。公开仓库仅源文件/合成测试/脱敏文档；release 与私料被忽略。
-- 最终 v1.6.0 发布 exe（仅本地 release，不入 Git）：66,385,194 字节，SHA-256 `37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011`；FileVersion 1.6.0.0 / ProductVersion 1.6.0；publish 目录仅此单 exe。
+- 最终 v1.6.0 发布 exe（仅本地 release，不入 Git）：66,385,194 字节，SHA-256 `37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011`；FileVersion 1.6.0.0 / ProductVersion 1.6.0；publish 目录仅此单 exe。 代码提交 `03c956f38373bf526c508e5589a8a41b85492d43`。
 - v1.6.0 自动化：公开 35 passed / 0 failed / 4 skipped（新增 5 核心 + 4 UI 材质文本回归（含重复属性名、转义孤立代理项））；完整两参逻辑注册 39，因无旧 KMFX 私有 fixture 未重跑；真实材质样本独立回放 `MATERIAL SAMPLE PASS: groups=7 strings=21`，只认 21 个字符串区间并保留 before 的数字原样。实际构建、公开测试、回放和 publish 因当前工作站仓库目录 ACL 不能写 obj，均由工作区外的可写构建镜像执行；未改 ACL。真实窗口截图/系统剪贴板冒烟因桌面自动化访问审批超时未做，列为未验证。详见 docs/10。
 - v1.5.1 历史发布 exe（仅本地 release，不入 Git）：66,374,856 字节，SHA-256 `eeb067ff18ff2034b7af02dede025c4b07c115ebb61457e6a66827ead017f0cc`；FileVersion 1.5.1.0 / ProductVersion 1.5.1。代码提交 `5b6ae380ea2227b264e1e6580832d8e5864a5cb2`，见 docs/09。
 - v1.5.0 历史 exe：62,644,847 字节，SHA-256 `4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758`；FileVersion 1.5.0.0。
