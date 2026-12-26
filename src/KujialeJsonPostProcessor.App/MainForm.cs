@@ -19,6 +19,7 @@ public sealed class MainForm : Form
     private readonly Label _statusLabel;
     private readonly ProgressBar _progressBar;
     private readonly ToolTip _tips;
+    private readonly LinkLabel _textBatchLink;
 
     private string? _inputPath;
     private string? _outputPath;
@@ -296,6 +297,28 @@ public sealed class MainForm : Form
         };
         UiTheme.RoundControl(gentleTip, 12);
         contentLayout.Controls.Add(gentleTip, 0, 7);
+
+        // 原有文件流程的独立文本模式入口：占用 contentLayout 原本空白的第 6 行，不动 footer。
+        _textBatchLink = new LinkLabel
+        {
+            Name = "linkTextBatchMode",
+            AccessibleName = "打开粘贴 JSON 材质字段修正",
+            Text = "粘贴 JSON：修正材质字段 →",
+            Dock = DockStyle.Fill,
+            AutoSize = false,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = UiTheme.Ui(9.5f, FontStyle.Bold),
+            LinkColor = UiTheme.Accent,
+            ActiveLinkColor = UiTheme.AccentDown,
+            VisitedLinkColor = UiTheme.Accent,
+            LinkBehavior = LinkBehavior.HoverUnderline,
+            BackColor = Color.Transparent,
+            Padding = new Padding(4, 0, 0, 0),
+            Margin = new Padding(0, 2, 0, 0),
+            UseMnemonic = false
+        };
+        _textBatchLink.LinkClicked += (_, _) => OpenTextBatch();
+        contentLayout.Controls.Add(_textBatchLink, 0, 6);
         card.Controls.Add(contentLayout);
         contentHost.Controls.Add(card);
         root.Controls.Add(contentHost, 0, 1);
@@ -469,6 +492,13 @@ public sealed class MainForm : Form
             if (!_progressBar.Visible)
                 SetStatus("正在处理，完成当前操作后才能退出。", UiTheme.Warning, UiTheme.WarningBg);
         }
+    }
+
+    private void OpenTextBatch()
+    {
+        if (_busy) return;
+        using var dialog = new TextBatchForm();
+        dialog.ShowDialog(this);
     }
 
     private void OnFileDragEnter(object? sender, DragEventArgs e)
@@ -899,6 +929,7 @@ public sealed class MainForm : Form
         bool hasFile = !string.IsNullOrEmpty(_inputPath);
         _selectButton.Enabled = !_busy;
         _exitButton.Enabled = !_busy;
+        _textBatchLink.Enabled = !_busy;
         bool renameEnabled = !_busy && hasFile;
         bool exportEnabled = !_busy && hasFile && _prepared is not null;
         _renameButton.Enabled = renameEnabled;

@@ -1,8 +1,8 @@
 # AGENTS.md — 给后续 agent 的接手说明
 
-> 更新时间：2026-12-19（v1.5.1 安全与发布加固）　当前产品版本：**v1.5.1**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互 + v1.4 UI 重排美化 + v1.5.0 子件 openDirection 回退；v1.5.1 为原输入身份/精确数值/原子覆盖/状态反馈加固）。
+> 更新时间：2026-12-26（v1.6.0 粘贴 JSON 材质字段修正）　当前产品版本：**v1.6.0**（v1.1 规则基线 + v1.2 拖放/筛选基线 + v1.3 内存确认/显式导出交互 + v1.4 UI 重排美化 + v1.5.0 子件 openDirection 回退 + v1.5.1 原输入身份/精确数值/原子覆盖/状态反馈加固 + v1.6.0 独立纯内存“粘贴 JSON → 修正材质字段”文本模式）。
 > **新 Agent 第一步**：读 [HANDOFF.md](HANDOFF.md) → 本文件 → [handoff-baseline.json](handoff-baseline.json)，再跑 `pwsh -NoProfile -File scripts\handoff-check.ps1`。
-> 修改前读完本文件，再读 [docs/09_v1.5.1_安全与发布加固.md](docs/09_v1.5.1_安全与发布加固.md)、[docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md)、[docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md)、[docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md)、[README.md](README.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)。用户新的明确要求优先；改完行为同步版本号、测试与文档。
+> 修改前读完本文件，再读 [docs/10_v1.6_粘贴JSON材质字段修正.md](docs/10_v1.6_粘贴JSON材质字段修正.md)、[docs/09_v1.5.1_安全与发布加固.md](docs/09_v1.5.1_安全与发布加固.md)、[docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md)、[docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md)、[docs/06_v1.3_确认不落盘与重复导出.md](docs/06_v1.3_确认不落盘与重复导出.md)、[README.md](README.md)、[docs/02_界面流程与原型.md](docs/02_界面流程与原型.md)。用户新的明确要求优先；改完行为同步版本号、测试与文档。
 
 ## 1. 项目是什么
 
@@ -18,8 +18,10 @@
 | [HANDOFF.md](HANDOFF.md) | **新 Agent 第一入口**：10分钟接手顺序、复读地图、验证命令、红线、接手复述格式 |
 | [handoff-baseline.json](handoff-baseline.json) | 机器可读已验证基线；交接自检脚本直接读取 |
 | [scripts/handoff-check.ps1](scripts/handoff-check.ps1) | 本机/克隆自检：必需文件、版本、链接、Git、可选 exe SHA、公开发布测试与可选私有基线 |
+| [scripts/verify-material-sample.ps1](scripts/verify-material-sample.ps1) | 仓库外真实材质样本的脱敏独立回放：输出 `MATERIAL SAMPLE PASS: groups=7 strings=21`，不打印值/路径 |
 | [README.md](README.md) | 对外首页：产品定位、使用流程、运行/构建与少量文档入口；验证哈希/计数不在此重复 |
-| [docs/09_v1.5.1_安全与发布加固.md](docs/09_v1.5.1_安全与发布加固.md) | **当前安全基线（最重要）**：原输入身份、精确数值、原子不覆盖、清理反馈、26/4 公开回归与未验证项 |
+| [docs/10_v1.6_粘贴JSON材质字段修正.md](docs/10_v1.6_粘贴JSON材质字段修正.md) | **v1.6 当前增量（最重要）**：独立粘贴 JSON 材质三元组合同、纯内存与显式复制状态、35/4 公开回归、真实样本回放、v1.6.0 发布事实与未验证项 |
+| [docs/09_v1.5.1_安全与发布加固.md](docs/09_v1.5.1_安全与发布加固.md) | **v1.5.1 文件流程安全基线**：原输入身份、精确数值、原子不覆盖、清理反馈；其 26/4 计数为当时历史 |
 | [assets/readme/hero.svg](assets/readme/hero.svg) · [assets/readme/workflow.svg](assets/readme/workflow.svg) | README 首屏 KMFX 映射与五步写盘边界的公开纯 SVG；维护规则见 §4.5 |
 | [docs/08_v1.5_openDirection回退兼容.md](docs/08_v1.5_openDirection回退兼容.md) | **当前规则增量（最重要）**：新格式根因、零主命中回退、4 目标基线、最终 exe/实测 |
 | [docs/07_v1.4_界面重排与美化.md](docs/07_v1.4_界面重排与美化.md) | 当前 UI 布局/主题（v1.5 沿用；仅位置列宽174→220）；其20/24与v1.4哈希为历史 |
@@ -37,15 +39,20 @@ src/KujialeJsonPostProcessor.Core/
   FileIdentityGuard.cs  Windows 卷序列号+文件索引：原输入与导出别名守卫
   RawJson.cs         Utf8JsonReader 严格解析并记录原始字节偏移
   Models.cs          ProcessingException、Summary、TargetDetail、ScreeningResult、PreparedModification、Text formatters
+  MaterialTextProcessor.cs  v1.6 独立粘贴文本材质三元组：严格 UTF-8/JSON、原文区间 patch、纯内存结果与输出复核
 src/KujialeJsonPostProcessor.App/
   Program.cs         WinForms 启动、高 DPI、未处理异常
-  MainForm.cs        拖放/选择、两个操作按钮状态机、ModifyNamesAsync、ExportAsync
+  MainForm.cs        拖放/选择、两个操作按钮状态机、ModifyNamesAsync、ExportAsync、v1.6 文本窗入口 linkTextBatchMode
+  TextBatchForm.cs   v1.6 独立“粘贴 JSON · 修正材质字段”窗体：快照/版本/busy/清结果/显式复制
+  AssemblyInfo.cs    对测试程序集开放 internal 测试注入点
   ScreeningReportForm.cs  只读筛选确认（取消/确认修改，蓝色待确认）
   ReportForm.cs      “修改报告 — 已完成，尚未导出”（退出，非成功落盘）
   ErrorDialog.cs     fail-closed 错误窗
   UiTheme.cs         配色/字体/圆角按钮/RoundedPanel/GradientPanel/PaintHeaderArt/StyleGrid
 tests/KujialeJsonPostProcessor.Tests/Program.cs
-  自写 console harness；无参通用 26（4 skip）；传两参完整模式注册 30（v1.5.1 私有样本本次未重跑）
+  自写 console harness；无参通用 35（4 skip）；传两参完整模式逻辑注册 39（v1.6 无旧 KMFX 私有 fixture，本次未重跑）
+  MaterialTextTests.cs / TextBatchFormTests.cs  v1.6 的 5 核心 + 4 UI 公开合成回归（合成 fixture，不使用真实样本值）
+  MaterialSampleVerification.cs  --material-sample <处理前> <处理后> 独立重建/结构路径复核/二次幂等，不泄露值或路径
 assets/readme/
   hero.svg           KMFX 0–4 与门板 modelName 映射（1200×388 viewBox）
   workflow.svg       选择→修改→确认→退出→导出及写盘边界（1200×372 viewBox）
@@ -59,6 +66,7 @@ assets/readme/
 - **ExportPrepared(prepared, outputPath, clock=null) / ExportPrepared(prepared, outputPath, allowOverwrite, clock) → ProcessingResult**：唯一落盘。旧三参重载默认 allowOverwrite=true，仅为旧 API/ProcessFile 兼容；UI 对检查时已存在且用户确认才 true，对新目标 false，最终 File.Move 原子不覆盖。非空路径；拒绝路径文本相同及原文件身份别名（准备时保存的原身份 + 当前 input 身份都在写临时前与 Move 前核对，防设备路径、硬链接、改名/替换）；核对内部 bytes/size/hash，再 WriteTempVerifyAndCommit。成功后 OverwroteExisting 反映存在；prepared 可重复导出、未被消费。提交前失败旧目标保留并尝试清理；清理也失败抛“清理临时文件”并携带 TemporaryFilePath；提交结果不确定必须标 CommitStateUnknown。
 - ProcessFile(...) 仅为旧兼容包装 = PrepareModification + ExportPrepared；**v1.3 UI 不可调用它**，它仍会立即写盘。不要为了旧测试保留 UI 旧流程。
 - ReportTextFormatter.ToPreparedText 是当前报告纯文本（“修改完成报告 — 尚未导出”，已写入磁盘：否）；ToScreeningText 标题“筛选报告 — 待确认修改”并说明确认只在内存；ToText/ToScreeningText 旧名保留兼容，不改旧 toText 语义别误用。
+- **v1.6 MaterialTextProcessor.Process(string input) → MaterialTextProcessResult**：专用纯内存材质文本入口。`OutputText`、`ModifiedGroupCount`、`ModifiedStringCount=组×3`、`Changed`；internal `Patches` 记录 21 个原始 UTF-8 区间。不调用 ExportPrepared、不碰文件；TextBatchForm 与它解耦，KMFX 文件 API 未变。详见 docs/10。
 
 ## 4. 不可破坏的不变量
 
@@ -94,9 +102,16 @@ assets/readme/
 - `assets/readme/hero.svg` 与 `assets/readme/workflow.svg` 是 2026-12-19 加入的公开、确定性静态 SVG；只含公开项目名、现行规则、流程和写盘边界，不含真实样本、客户名、私有路径或验收截图。
 - 两张图必须有 `viewBox`、`<title>`、`<desc>`，README 的 `<img>` 必须有完整语义 alt；不得加入 `<script>`、`foreignObject`、远程字体/图片或把关键说明只藏在图中。正文、命令、链接和方向映射仍保留可检索的 Markdown。
 - 改 SVG 或流程文案时，先对照 §4.1/§4.3 的现行规则，不要让图片与代码分叉。保持 1200 单位 viewBox，并按 900px GitHub 内容宽度检查 light/dark，再检查 360px 窄屏、文本裁切和页面横向溢出；手机端所需关键细节必须同时存在于相邻 Markdown。
-- README 展示改版属于文档范围：**不得因此改 App 版本、重发 exe、改 release SHA 或借机调整当前 26/30 测试期望**。业务规则变化才按正常版本流程更新代码/测试/发布与相关文档。
+- README 展示改版属于文档范围：**不得因此改 App 版本、重发 exe、改 release SHA 或借机调整当前 35/39 测试期望**。业务规则变化才按正常版本流程更新代码/测试/发布与相关文档。
 - `handoff-baseline.json.requiredFiles` 已包含两张 SVG，交接自检会检查其存在；图片/alt/SVG 基础审计和本地预览文件留在仓库外，不提交临时截图或渲染工具。
 - 2026-12-19 README 随后精简为对外首页：只保留产品定位、使用流程、运行/构建与少量文档入口。规则细节、验证基线、FAQ、接手索引和仓库范围分别由 docs/01/08/09、HANDOFF、AGENTS 与 handoff-baseline 负责，不要重新塞回 README；README 更新属于 docs-only，不升版本、不改 exe/哈希/测试基线。
+
+### 4.6 v1.6 材质文本模式（独立纯内存，不得回退）
+- 主窗新增 `linkTextBatchMode` LinkLabel，点击打开独立 `TextBatchForm`；不插 footer、不改原按钮/列顺序、`_inputPath/_prepared/_lastExportPath`。不要把它并入文件流程或导出按钮。
+- `MaterialTextProcessor.Process(string)` 只扫对象值与任意嵌套数组（包括同名重复属性的每个出现值；旧 Properties 最后值语义不变），不扫属性名；候选是数组内连续 3 个字符串字面量：第一非空、第三为空、第二按第一个 `_` 拆出两个非空段（仅长度≥1，不修剪/不额外拒绝空白）。命中变成 `[品牌+"/"+花色, 品牌, 花色]`；其他形态一律原文跳过。不要按名称/ID/索引放宽规则。
+- 用 `new UTF8Encoding(false,true)` 严格编码，孤立 UTF-16 代理项失败（阶段“编码 JSON 文本”）；`RawJsonParser` 严格解析（阶段“解析 JSON 文本”；转义孤立代理项等 Unicode 转义失败也包装为 ProcessingException）。只 patch 三处原文 UTF-8 区间，BOM/空白/键顺序/数字拼写/其他转义保留；输出必须严格解码、重解析且复扫 0 组；无命中返回原输入；二次处理幂等。任何失败清旧结果，不返回部分文本。
+- 文本窗纯内存：不调用 ExportPrepared、不写文件；只有 btnCopyMaterialResult→CopyResult 才调 `Clipboard.SetText`。输入变化/处理开始/失败清 `_resultText` 与输出并禁复制；快照+版本号+Task.Run，`_busy` 防重入并禁编辑/复制/关闭（FormClosing 取消）；busy 期间程序化改文本必须完成时丢弃。N>0 报 N 组/3N 字符且“尚未复制”，N=0 明确无需修改；复制失败保留结果可重试。不要套用文件 ErrorDialog 的落盘保证。
+- 回归基线：公开 **35 passed / 0 failed / 4 skipped**；完整两参逻辑注册 39，但无旧 KMFX 私有 fixture 不得声称已跑。真实样本独立模式 `--material-sample` + `scripts/verify-material-sample.ps1` 只输出脱敏计数；期望 `MATERIAL SAMPLE PASS: groups=7 strings=21`，忽略 after 的 numeric 差异且绝不带入输出。私有真实样本值/路径不入库。
 
 ## 5. 构建/测试/发布
 
@@ -105,28 +120,32 @@ assets/readme/
 ```powershell
 dotnet build src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release
 dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release
-# 预期公开：RESULT: passed=26 failed=0 skipped=4
+# 预期公开：RESULT: passed=35 failed=0 skipped=4
 # 私有完整（仅本地有私有样本和旧版参考时，不要把文件/路径写进仓库）：
 dotnet run --project tests\KujialeJsonPostProcessor.Tests\KujialeJsonPostProcessor.Tests.csproj -c Release -- "<private-sample.json>" "<archived-v1.0-reference.json>"
-# 预期完整：RESULT: passed=30 failed=0 skipped=0
+# 预期完整（逻辑注册 39；无旧私有 fixture 时未运行，不能声称通过）：RESULT: passed=39 failed=0 skipped=0
+# 真实材质样本回放（三个路径都留在仓库外；期望 MATERIAL SAMPLE PASS: groups=7 strings=21）：
+pwsh -NoProfile -File scripts\verify-material-sample.ps1 -Dotnet $dotnet -Before "<before.json>" -After "<after.json>"
 dotnet publish src\KujialeJsonPostProcessor.App\KujialeJsonPostProcessor.App.csproj -c Release -r win-x64 --self-contained true -o release
 ```
 
-- v1.5.1 发布目录仅输出 release\酷家乐JSON后处理.exe（release/ 已忽略，不提交），csproj：PublishSingleFile/SelfContained/IncludeNativeLibrariesForSelfExtract=true/IncludeSourceRevisionInInformationalVersion=false。原生库包含于单 exe，首次运行由宿主解压到缓存；不要再改回 false 仅分发 exe。
+- v1.6.0 发布目录仅输出 release\酷家乐JSON后处理.exe（release/ 已忽略，不提交），csproj：PublishSingleFile/SelfContained/IncludeNativeLibrariesForSelfExtract=true/IncludeSourceRevisionInInformationalVersion=false。原生库包含于单 exe，首次运行由宿主解压到缓存；不要再改回 false 仅分发 exe。
 - 本机维护者便携 SDK 与可写环境前缀在仓库外本地工作区 AGENTS；不是公开要求。工作区 exe 若继承 Low Mandatory Level 写入会 Access denied，可 icacls "<exe>" /setintegritylevel Medium。不要在测试中写原始输入。
-- 改测试计数必须同步 docs/01/03/04/06、docs/09 与 AGENTS/HANDOFF 的相关说明，并更新 `handoff-baseline.json` 对应期望；README 不再展示计数。tests 的无参模式必须能公开独立跑，私有金标准缺参自动 skip。
+- 改测试计数必须同步 docs/01/03/04/06、docs/09、docs/10 与 AGENTS/HANDOFF，并更新 `handoff-baseline.json` 对应期望；README 不再展示计数。tests 的无参模式必须能公开独立跑，私有金标准缺参自动 skip。
 - 交接自检：`pwsh -NoProfile -File scripts\handoff-check.ps1`（可使用 `-Dotnet` 指向本机 SDK；`-RequireClean -RequireRelease` 严格；可选私有样本/归档参考与 v1.5 快照哈希核对参数见脚本 param 区）。仅当路径指向与 baseline 完全一致的历史快照时才可传 v1.5 私有基线路标；活样本被用户更新不是代码回归，先报告，不要改金标准去凑通过。
 
 ## 6. 没做完别冒称
 
-- v1.5.1 公开合成测试（含 STA 线程实例化 MainForm/ErrorDialog）通过；私有完整金标准因无私有样本未重跑。发布 exe 的隔离启动冒烟尝试遇 Windows SmartScreen 扫描，未观察到主窗口或解压缓存文件，随后终止扫描进程，不能声称 v1.5.1 GUI 启动验收通过。未在第二台干净机/断网复测，无代码签名；真实鼠标从资源管理器拖拽、手工过期输入、私有 GUI 实测仍是历史 v1.5 证据。
+- v1.6.0 公开合成测试 35/0/4 通过（含 STA 线程实例化与文本窗异步状态）；真实材质样本独立回放 7组/21字符串通过。旧 v1.5.1 私有完整金标准未重跑。真实窗口/系统剪贴板冒烟本次未完成：桌面自动化审批请求超时，未取得应用访问授权，未启动发布 exe、无截图；不得用单元测试冒充真实 GUI。v1.5.1 发布 exe 的 SmartScreen 阻断历史仍保留。未在第二台干净机/断网复测，无代码签名；真实鼠标拖拽、手工过期输入仍是历史证据（过期输入有单测）。
 - 过期输入只在 PrepareModification 单测合成 fixture 验证；未在 GUI 手工制造过期输入。输出和确认不要宣称超出这些验证的范围。
 - 私有样本、真实客户名/路径、完整参考 JSON、截图、日志不入公开仓库。仓库外的私有验收资料只用于本地；不复制不链接进 docs。对将提交文件 grep 敏感路径后再 commit。
 
-## 7. 当前交付事实（2026-12-19 v1.5.1）
+## 7. 当前交付事实（2026-12-26 v1.6.0）
 
 - 功能改动完成后 commit 到 main，最终 commit hash 用 git log -1 查看（勿依赖文档写死当前值）。公开仓库仅源文件/合成测试/脱敏文档；release 与私料被忽略。
-- 最终 v1.5.1 发布 exe（仅本地 release，不入 Git）：66,374,856 字节，SHA-256 `eeb067ff18ff2034b7af02dede025c4b07c115ebb61457e6a66827ead017f0cc`；FileVersion 1.5.1.0 / ProductVersion 1.5.1。代码提交 `5b6ae380ea2227b264e1e6580832d8e5864a5cb2`，见 docs/09。
+- 最终 v1.6.0 发布 exe（仅本地 release，不入 Git）：66,385,194 字节，SHA-256 `37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011`；FileVersion 1.6.0.0 / ProductVersion 1.6.0；publish 目录仅此单 exe。
+- v1.6.0 自动化：公开 35 passed / 0 failed / 4 skipped（新增 5 核心 + 4 UI 材质文本回归（含重复属性名、转义孤立代理项））；完整两参逻辑注册 39，因无旧 KMFX 私有 fixture 未重跑；真实材质样本独立回放 `MATERIAL SAMPLE PASS: groups=7 strings=21`，只认 21 个字符串区间并保留 before 的数字原样。实际构建、公开测试、回放和 publish 因当前工作站仓库目录 ACL 不能写 obj，均由工作区外的可写构建镜像执行；未改 ACL。真实窗口截图/系统剪贴板冒烟因桌面自动化访问审批超时未做，列为未验证。详见 docs/10。
+- v1.5.1 历史发布 exe（仅本地 release，不入 Git）：66,374,856 字节，SHA-256 `eeb067ff18ff2034b7af02dede025c4b07c115ebb61457e6a66827ead017f0cc`；FileVersion 1.5.1.0 / ProductVersion 1.5.1。代码提交 `5b6ae380ea2227b264e1e6580832d8e5864a5cb2`，见 docs/09。
 - v1.5.0 历史 exe：62,644,847 字节，SHA-256 `4a7b1274e000b1f2dac4e9f58cdaf310685529fbf73ffefb3b440fe350478758`；FileVersion 1.5.0.0。
 - v1.5.1 自动化：公开 26 passed / 0 failed / 4 skipped（新增精确数值、设备路径/硬链接/改名替换身份、不授权覆盖、清理异常、UI 状态与错误文案回归）；完整模式注册 30，因本次无私有样本未重跑，不能声称私有金标准已复验。Release build/publish 成功、发布目录仅单 exe；实际发布 exe 交互启动尝试被 Windows SmartScreen 扫描拦住，未获主窗口/解压缓存，扫描进程已终止、无残留应用进程，因此 GUI 启动验收未完成。
 - v1.5.0 历史真实新格式 GUI（当时 release，对 2026-12-18 私有新格式样本只读）：载入→修改→筛选确认（8卡86/4/8/8/4/4/4/0，4行目标全待改名，来源 parameters[13].openDirection / parameters[9].openDirection，列加宽后完整）→确认→未导出报告（已写入：否；4行目标新名左/右/左/右，全已修改）→退出→导出到私有参考 `参考输出/v1.5/后处理-参考输出.json` 成功：1,499,818字节 SHA64c653f7cfb8c7fcf236f3a5ea1eab4b9d4c144b01041a746bd422342c5c121a；原输入1,499,829字节 SHA a2644661…b448 及既有默认输出hash/mtime/size不变，无tmp。证据 `验收记录/v1.5/`（7张截图+2测试日志+摘要/真实验证输出）。

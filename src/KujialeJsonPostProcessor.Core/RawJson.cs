@@ -14,9 +14,17 @@ public abstract class RawJsonNode
 public sealed class RawJsonObject : RawJsonNode
 {
     private readonly Dictionary<string, RawJsonNode> _properties = new(StringComparer.Ordinal);
-    internal void Set(string name, RawJsonNode value) => _properties[name] = value;
+    private readonly List<KeyValuePair<string, RawJsonNode>> _allProperties = new();
+    internal void Set(string name, RawJsonNode value)
+    {
+        _properties[name] = value;
+        // v1.6 文本材质扫描必须看到重复属性名的每一个值；旧调用方仍用 Properties 的最后值语义。
+        _allProperties.Add(new KeyValuePair<string, RawJsonNode>(name, value));
+    }
     public RawJsonNode? Get(string name) => _properties.TryGetValue(name, out var value) ? value : null;
     public IEnumerable<KeyValuePair<string, RawJsonNode>> Properties => _properties;
+    /// <summary>按 JSON 原文顺序列出对象的每一个属性值（包括重复属性名），只读。</summary>
+    public IReadOnlyList<KeyValuePair<string, RawJsonNode>> AllProperties => _allProperties;
     public override string Kind => "object";
 }
 

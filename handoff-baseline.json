@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "preparedOn": "2026-12-19",
+  "preparedOn": "2026-12-26",
   "product": "酷家乐JSON后处理",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "verifiedCodeCommit": "5b6ae380ea2227b264e1e6580832d8e5864a5cb2",
   "release": {
     "relativePath": "release/酷家乐JSON后处理.exe",
-    "bytes": 66374856,
-    "sha256": "eeb067ff18ff2034b7af02dede025c4b07c115ebb61457e6a66827ead017f0cc",
-    "fileVersion": "1.5.1.0",
-    "productVersion": "1.5.1",
+    "bytes": 66385194,
+    "sha256": "37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011",
+    "fileVersion": "1.6.0.0",
+    "productVersion": "1.6.0",
     "ignoredByGit": true
   },
   "tests": {
     "publicSuite": {
-      "passed": 26,
+      "passed": 35,
       "failed": 0,
       "skipped": 4,
       "mode": "no arguments; synthetic only"
     },
     "privateFullSuite": {
-      "passed": 30,
+      "passed": 39,
       "failed": 0,
       "skipped": 0,
       "mode": "two path arguments: legacy real sample + archived v1.0 reference"
@@ -79,7 +79,10 @@
     "code signing",
     "GUI manual stale-input scenario (covered by unit tests)",
     "v1.5.1 private full regression was not rerun because no private fixtures were supplied",
-    "v1.5.1 published exe interactive launch was blocked by a Windows SmartScreen scan; no main window or extracted bundle was observed"
+    "v1.5.1 published exe interactive launch was blocked by a Windows SmartScreen scan; no main window or extracted bundle was observed",
+    "v1.6.0 real window screenshot and system clipboard smoke were not completed: desktop automation access approval timed out; no GUI was started",
+    "v1.6.0 old KMFX private full regression was not rerun because private fixtures were not supplied (39 logic registrations; only 35/0/4 public was run)",
+    "v1.6.0 source build, public tests, sample verification and publish were run from the workspace mirror because the repo directory ACL denies obj writes; ACL was not changed"
   ],
   "requiredFiles": [
     ".github/workflows/build-and-test.yml",
@@ -115,7 +118,15 @@
     "src/KujialeJsonPostProcessor.App/UiTheme.cs",
     "src/KujialeJsonPostProcessor.App/KujialeJsonPostProcessor.App.csproj",
     "tests/KujialeJsonPostProcessor.Tests/Program.cs",
-    "tests/KujialeJsonPostProcessor.Tests/KujialeJsonPostProcessor.Tests.csproj"
+    "tests/KujialeJsonPostProcessor.Tests/KujialeJsonPostProcessor.Tests.csproj",
+    "scripts/verify-material-sample.ps1",
+    "docs/10_v1.6_粘贴JSON材质字段修正.md",
+    "src/KujialeJsonPostProcessor.Core/MaterialTextProcessor.cs",
+    "src/KujialeJsonPostProcessor.App/TextBatchForm.cs",
+    "src/KujialeJsonPostProcessor.App/AssemblyInfo.cs",
+    "tests/KujialeJsonPostProcessor.Tests/MaterialTextTests.cs",
+    "tests/KujialeJsonPostProcessor.Tests/TextBatchFormTests.cs",
+    "tests/KujialeJsonPostProcessor.Tests/MaterialSampleVerification.cs"
   ],
   "snapshotNotice": "Private baseline hashes are snapshots validated on 2026-12-18/earlier. A live file may be updated by the user after validation; a hash mismatch is not a code regression. Use -V15Sample/-V15Reference only against an exact archived snapshot, never overwrite the live file to make it pass."
 }

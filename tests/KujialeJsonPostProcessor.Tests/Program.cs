@@ -11,7 +11,7 @@ using KujialeJsonPostProcessor.App;
 
 namespace KujialeJsonPostProcessor.Tests;
 
-internal static class Program
+internal static partial class Program
 {
     private static int _passed;
     private static int _failed;
@@ -25,6 +25,9 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--material-sample")
+            return RunMaterialSampleVerification(args);
+
         bool hasPrivateSample = args.Length >= 1;
         if (hasPrivateSample)
         {
@@ -42,7 +45,7 @@ internal static class Program
         Directory.CreateDirectory(_tempRoot);
         Console.OutputEncoding = Encoding.UTF8;
         Console.WriteLine("=== KujialeJsonPostProcessor.Core automated tests ===");
-        Console.WriteLine("[usage] 无参数：仅运行不含私有数据的通用测试；传入两个参数：同时运行私有金标准回归。");
+        Console.WriteLine("[usage] 无参数：仅运行不含私有数据的通用测试；传入两个参数：同时运行私有金标准回归；--material-sample <处理前> <处理后>：仅回放材质文本样本。");
         Console.WriteLine("sample=" + (hasPrivateSample ? _samplePath : "(未提供；金标准用例跳过)"));
         Console.WriteLine("temp=" + _tempRoot);
 
@@ -90,6 +93,15 @@ internal static class Program
             Test("Export overwrite authorization blocks unapproved existing targets", TestOverwriteAuthorization);
             Test("Cleanup failures are reported and export clock runs before commit", TestCleanupReportingAndClock);
             Test("UI invalid selection preserves prepared state and error text is truthful", TestUiSelectionAndErrorText);
+            Test("Material text: 7 groups/21 strings with exact untouched formatting", TestMaterialTextSevenGroupsAndFormatFidelity);
+            Test("Material text: candidate boundaries, object names and nested arrays", TestMaterialTextCandidatesAndNested);
+            Test("Material text: no-hit and idempotent output are unchanged", TestMaterialTextNoHitAndIdempotent);
+            Test("Material text: quote, backslash, newline and other escapes stay valid", TestMaterialTextEscaping);
+            Test("Material text: strict JSON/UTF-16 failures produce no result", TestMaterialTextStrictFailures);
+            Test("Material text UI: success, input invalidation, invalid JSON and no-hit", TestMaterialTextUiSuccessInvalidateNoHit);
+            Test("Material text UI: failure clears result; busy rejects reentry/close", TestMaterialTextUiFailureReentryAndClose);
+            Test("Material text UI: explicit copy only and retry after copy failure", TestMaterialTextUiExplicitCopyAndFailure);
+            Test("Material text UI: main entry preserves original file-flow layout", TestMaterialTextMainEntryPreservesFileLayout);
         }
         finally
         {
@@ -103,14 +115,14 @@ internal static class Program
             foreach (var f in _failures) Console.Error.WriteLine(f);
             return 1;
         }
-        if (!hasPrivateSample && (_passed != 26 || _skipped != 4))
+        if (!hasPrivateSample && (_passed != 35 || _skipped != 4))
         {
-            Console.Error.WriteLine("ERROR: public regression must execute exactly 26 passed and 4 skipped tests.");
+            Console.Error.WriteLine("ERROR: public regression must execute exactly 35 passed and 4 skipped tests.");
             return 1;
         }
-        if (hasPrivateSample && _passed + _skipped != 30)
+        if (hasPrivateSample && _passed + _skipped != 39)
         {
-            Console.Error.WriteLine("ERROR: private regression must execute exactly 30 tests.");
+            Console.Error.WriteLine("ERROR: private regression must execute exactly 39 tests.");
             return 1;
         }
         return 0;
