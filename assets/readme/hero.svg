@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="388" viewBox="0 0 1200 388" role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">拆单JSON后处理 — 门板改名与材质字段修正</title>
-  <desc id="hero-desc">Windows x64 的本地桌面工具，顶部两个独立工作区。修改门板名称按 KMFX 开门方向重命名门板：0 到 4 依次对应左开门板、右开门板、上开门板、下开门板和平板门；修正材质字段整理粘贴 JSON 的材质三元组。原文定点替换，文件导出才写盘，材质结果只有点击复制才写剪贴板。</desc>
+  <desc id="hero-desc">Windows x64 的本地桌面工具，在一扇窗口里完成门板改名与材质字段修正。修改门板名称按 KMFX 开门方向重命名门板：0 到 4 依次对应左开门板、右开门板、上开门板、下开门板和平板门；修正材质字段整理粘贴 JSON 的材质三元组。原文定点替换，文件导出才写盘，材质结果只有点击复制才写剪贴板。</desc>
   <defs>
     <linearGradient id="hero-bg" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#0E2F49"/>
@@ -19,11 +19,11 @@
     <!-- identity + promise -->
     <rect x="56" y="32" width="52" height="52" rx="14" fill="#0C7A6A" stroke="#5BB8B1" stroke-width="1.5"/>
     <text x="82" y="68" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="34" font-weight="700" fill="#FFFFFF">K</text>
-    <text x="122" y="53" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="18" letter-spacing="1.2" fill="#A9D9E1">WINDOWS x64  /  .NET 8  /  WINFORMS  /  v2.0.0</text>
+    <text x="122" y="53" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="18" letter-spacing="1.2" fill="#A9D9E1">WINDOWS x64  /  .NET 8  /  WINFORMS  /  v2.1.0</text>
     <text x="122" y="77" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="19" font-weight="500" fill="#8FC3CF">拆单 JSON 工作台 · 本地处理</text>
 
     <text x="56" y="151" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="61" font-weight="800" letter-spacing="-0.8" fill="#FFFFFF">拆单JSON后处理</text>
-    <text x="58" y="203" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="27" font-weight="600" fill="#D9F1F2">门板名称与材质字段，各有独立工作区。</text>
+    <text x="58" y="203" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="27" font-weight="600" fill="#D9F1F2">门板改名与材质修正，一窗完成。</text>
     <text x="58" y="241" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="21" fill="#A9D9E1">原文定点替换，只改应改的字段。</text>
 
     <line x1="56" y1="272" x2="572" y2="272" stroke="#84CAD1" stroke-opacity="0.30"/>

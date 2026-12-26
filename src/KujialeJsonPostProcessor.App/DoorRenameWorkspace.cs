@@ -49,71 +49,82 @@ public sealed class DoorRenameWorkspace : UserControl
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 86F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76F));
 
-        // 中央白色圆角卡片：流程条、文件选择、默认导出位置和轻提示。
+        // 居中的紧凑任务卡：内容决定高度，把空间留给任务本身，不拉一张空到页脚的白板。
         var contentHost = new Panel
         {
             Dock = DockStyle.Fill,
             BackColor = UiTheme.Background,
-            Padding = new Padding(26, 18, 26, 10),
+            Padding = new Padding(24, 0, 24, 8),
             Margin = Padding.Empty
         };
-        var card = new RoundedPanel
+        var centerLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            BackColor = UiTheme.Background
+        };
+        centerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        centerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        centerLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        centerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+
+        var card = new RoundedPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
             BackColor = UiTheme.Surface,
             BorderColor = UiTheme.CardBorder,
             BorderWidth = 1f,
-            CornerRadius = 22,
-            Padding = new Padding(30, 22, 30, 20),
+            CornerRadius = 12,
+            Padding = new Padding(24, 20, 24, 20),
             Margin = Padding.Empty
         };
         var contentLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 1,
-            RowCount = 8,
+            RowCount = 6,
             Padding = Padding.Empty,
             Margin = Padding.Empty,
             BackColor = UiTheme.Surface
         };
         contentLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < 6; i++) contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         var flowHint = new Label
         {
             Dock = DockStyle.Fill,
             AutoSize = false,
-            Text = "① 选择 JSON   →   ② 修改门板名称 · 确认修改   →   ③ 退出修改报告   →   ④ 导出后处理文件",
+            Height = 34,
+            Text = "选择 JSON  →  筛选并确认  →  导出后处理文件",
             Font = UiTheme.Ui(9f, FontStyle.Bold),
-            ForeColor = Color.FromArgb(34, 85, 104),
-            BackColor = UiTheme.BadgeBack,
+            ForeColor = UiTheme.Accent,
+            BackColor = UiTheme.AccentSoft,
             TextAlign = ContentAlignment.MiddleCenter,
             Padding = new Padding(10, 0, 10, 0),
-            Margin = new Padding(0, 0, 0, 18),
+            Margin = new Padding(0, 0, 0, 16),
             AutoEllipsis = true,
             UseMnemonic = false
         };
-        UiTheme.RoundControl(flowHint, 14);
+        UiTheme.RoundControl(flowHint, 8);
         contentLayout.Controls.Add(flowHint, 0, 0);
 
-        var inputLabel = UiTheme.TextLabel("1. 选择或拖入待处理的 JSON 文件", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
+        var inputLabel = UiTheme.TextLabel("选择 JSON 文件", UiTheme.Ui(10.25f, FontStyle.Bold), UiTheme.Ink, 5);
         contentLayout.Controls.Add(inputLabel, 0, 1);
 
         _inputBox = CreatePathBox("输入文件路径");
         _inputBox.Name = "txtInputPath";
-        _inputBox.PlaceholderText = "可直接把 .json 文件拖到此栏，或点击右侧“选择文件…”";
+        _inputBox.PlaceholderText = "拖入 .json 文件，或点击“选择文件…”";
         _inputBox.AccessibleDescription = "可直接把 .json 文件拖到此栏；只读，可拖动选择文本并按 Ctrl+C 复制";
-        _inputBox.BackColor = UiTheme.SurfaceSoft;
         _inputBox.AllowDrop = true;
         _inputBox.DragEnter += OnFileDragEnter;
         _inputBox.DragLeave += OnFileDragLeave;
@@ -125,7 +136,7 @@ public sealed class DoorRenameWorkspace : UserControl
             BackColor = UiTheme.SurfaceSoft,
             BorderColor = UiTheme.Border,
             BorderWidth = 1f,
-            CornerRadius = 12,
+            CornerRadius = 10,
             Padding = new Padding(12, 8, 12, 5),
             Margin = new Padding(0, 0, 0, 0)
         };
@@ -133,8 +144,7 @@ public sealed class DoorRenameWorkspace : UserControl
         _selectButton = UiTheme.SecondaryButton("选择文件…");
         _selectButton.Name = "btnSelectFile";
         _selectButton.AccessibleName = "选择文件";
-        _selectButton.ForeColor = Color.FromArgb(23, 83, 108);
-        _selectButton.Font = UiTheme.Ui(10f, FontStyle.Bold);
+        _selectButton.Font = UiTheme.Ui(9.75f, FontStyle.Bold);
         _selectButton.Width = 122;
         _selectButton.Height = 40;
         _selectButton.Dock = DockStyle.Fill;
@@ -157,12 +167,13 @@ public sealed class DoorRenameWorkspace : UserControl
         inputRow.Controls.Add(_selectButton, 1, 0);
         contentLayout.Controls.Add(inputRow, 0, 2);
 
-        var outputLabel = UiTheme.TextLabel("2. 默认导出位置（导出时可更改保存路径）", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
-        outputLabel.Margin = new Padding(0, 18, 0, 6);
+        var outputLabel = UiTheme.TextLabel("默认保存位置（导出时可更改）", UiTheme.Ui(10.25f, FontStyle.Bold), UiTheme.Ink, 5);
+        outputLabel.Margin = new Padding(0, 16, 0, 5);
         contentLayout.Controls.Add(outputLabel, 0, 3);
 
         _outputBox = CreatePathBox("输出文件路径");
         _outputBox.Name = "txtOutputPath";
+        _outputBox.PlaceholderText = "选择文件后显示默认保存位置";
         _outputBox.BackColor = UiTheme.SurfaceSoft;
         var outputShell = new RoundedPanel
         {
@@ -171,7 +182,7 @@ public sealed class DoorRenameWorkspace : UserControl
             BackColor = UiTheme.SurfaceSoft,
             BorderColor = UiTheme.Border,
             BorderWidth = 1f,
-            CornerRadius = 12,
+            CornerRadius = 10,
             Padding = new Padding(12, 8, 12, 5),
             Margin = new Padding(0, 0, 0, 0)
         };
@@ -184,8 +195,8 @@ public sealed class DoorRenameWorkspace : UserControl
             Dock = DockStyle.Fill,
             Height = 30,
             Visible = false,
-            Margin = new Padding(0, 9, 0, 0),
-            Padding = new Padding(12, 0, 0, 0),
+            Margin = new Padding(0, 10, 0, 0),
+            Padding = new Padding(12, 0, 12, 0),
             Font = UiTheme.Ui(9f, FontStyle.Bold),
             BackColor = UiTheme.SuccessBg,
             ForeColor = UiTheme.Success,
@@ -194,29 +205,12 @@ public sealed class DoorRenameWorkspace : UserControl
             UseMnemonic = false
         };
         _hintLabel.Name = "lblOutputHint";
-        UiTheme.RoundControl(_hintLabel, 10);
+        UiTheme.RoundControl(_hintLabel, 8);
         contentLayout.Controls.Add(_hintLabel, 0, 5);
 
-        var gentleTip = new Label
-        {
-            Dock = DockStyle.Fill,
-            AutoSize = false,
-            Height = 38,
-            Text = "温馨提示：确认修改只在内存中完成，不会写盘；退出修改报告后点击“导出后处理文件”才会保存副本。",
-            Font = UiTheme.Ui(8.8f),
-            ForeColor = UiTheme.Muted,
-            BackColor = UiTheme.SurfaceSoft,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(14, 0, 10, 0),
-            Margin = new Padding(0, 12, 0, 0),
-            AutoEllipsis = true,
-            UseMnemonic = false
-        };
-        UiTheme.RoundControl(gentleTip, 12);
-        contentLayout.Controls.Add(gentleTip, 0, 7);
-
         card.Controls.Add(contentLayout);
-        contentHost.Controls.Add(card);
+        centerLayout.Controls.Add(card, 0, 1);
+        contentHost.Controls.Add(centerLayout);
         root.Controls.Add(contentHost, 0, 0);
 
         // 圆角状态条：图标、状态文案与进度条。
@@ -224,16 +218,16 @@ public sealed class DoorRenameWorkspace : UserControl
         {
             Dock = DockStyle.Fill,
             BackColor = UiTheme.Background,
-            Padding = new Padding(26, 0, 26, 8),
+            Padding = new Padding(24, 0, 24, 6),
             Margin = Padding.Empty
         };
         _statusPanel = new RoundedPanel
         {
             Dock = DockStyle.Fill,
             BackColor = UiTheme.InfoBg,
-            BorderColor = Color.FromArgb(206, 224, 236),
+            BorderColor = UiTheme.CardBorder,
             BorderWidth = 1f,
-            CornerRadius = 14,
+            CornerRadius = 10,
             Margin = Padding.Empty
         };
         var statusLayout = new TableLayoutPanel
@@ -241,7 +235,7 @@ public sealed class DoorRenameWorkspace : UserControl
             Dock = DockStyle.Fill,
             ColumnCount = 3,
             RowCount = 1,
-            Padding = new Padding(18, 0, 18, 0),
+            Padding = new Padding(16, 0, 16, 0),
             BackColor = Color.Transparent,
             Margin = Padding.Empty
         };
@@ -253,20 +247,23 @@ public sealed class DoorRenameWorkspace : UserControl
         {
             AutoSize = true,
             Text = "●",
-            Font = UiTheme.Ui(10.5f),
+            Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
             BackColor = Color.Transparent,
             Anchor = AnchorStyles.None,
-            Margin = new Padding(0, 0, 10, 0)
+            Margin = new Padding(0, 0, 9, 0)
         };
         _statusLabel = new Label
         {
-            AutoSize = true,
-            Text = "请选择或拖入 JSON 文件",
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            Text = "请选择或拖入一个 JSON 文件。",
             Font = UiTheme.Ui(9.5f, FontStyle.Bold),
             ForeColor = UiTheme.Ink,
             BackColor = Color.Transparent,
-            Anchor = AnchorStyles.Left,
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true,
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
             UseMnemonic = false
         };
         _statusLabel.Name = "lblStatus";
@@ -275,8 +272,8 @@ public sealed class DoorRenameWorkspace : UserControl
         {
             Style = ProgressBarStyle.Marquee,
             MarqueeAnimationSpeed = 28,
-            Width = 132,
-            Height = 14,
+            Width = 124,
+            Height = 12,
             Visible = false,
             Anchor = AnchorStyles.Right
         };
@@ -287,7 +284,7 @@ public sealed class DoorRenameWorkspace : UserControl
         statusHost.Controls.Add(_statusPanel);
         root.Controls.Add(statusHost, 0, 1);
 
-        // 底部操作条：左侧是修改，右侧“导出后处理文件”紧邻“退出”。
+        // 底部操作条：文字说明只保留一次；未准备结果时修改为主，准备完成后导出成为唯一主按钮。
         var footer = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Surface, Margin = Padding.Empty };
         footer.Paint += (_, e) =>
         {
@@ -299,7 +296,7 @@ public sealed class DoorRenameWorkspace : UserControl
             Dock = DockStyle.Fill,
             ColumnCount = 3,
             RowCount = 1,
-            Padding = new Padding(26, 16, 26, 16),
+            Padding = new Padding(24, 14, 24, 14),
             BackColor = Color.Transparent,
             Margin = Padding.Empty
         };
@@ -308,30 +305,32 @@ public sealed class DoorRenameWorkspace : UserControl
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-        _renameButton = UiTheme.PrimaryButton("修改门板名称");
+        _renameButton = UiTheme.SecondaryButton("修改门板名称");
         _renameButton.Name = "btnRenameDoors";
         _renameButton.AccessibleName = "修改门板名称";
-        _renameButton.Width = 174;
+        _renameButton.Width = 168;
         _renameButton.Height = 44;
         _renameButton.Margin = new Padding(0);
         _renameButton.Click += async (_, _) => await ModifyNamesAsync();
 
         var footerNote = new Label
         {
-            AutoSize = true,
-            Text = "确认修改不落盘；导出后处理文件才写入副本。",
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            Text = "确认不会写入文件；导出时才保存副本。",
             Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
             BackColor = Color.Transparent,
-            Anchor = AnchorStyles.Left,
-            Margin = new Padding(20, 0, 12, 0),
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true,
+            Margin = new Padding(18, 0, 12, 0),
             UseMnemonic = false
         };
 
-        _exportButton = UiTheme.PrimaryButton("导出后处理文件");
+        _exportButton = UiTheme.SecondaryButton("导出后处理文件");
         _exportButton.Name = "btnExportFile";
         _exportButton.AccessibleName = "导出后处理文件";
-        _exportButton.Width = 190;
+        _exportButton.Width = 184;
         _exportButton.Height = 44;
         _exportButton.Margin = new Padding(0);
         _exportButton.Click += async (_, _) => await ExportAsync();
@@ -371,12 +370,12 @@ public sealed class DoorRenameWorkspace : UserControl
     }
 
     internal void WarnBusyClose() =>
-        SetStatus("正在处理，完成当前操作后才能退出。", UiTheme.Warning, UiTheme.WarningBg);
+        SetStatus("正在处理，完成后才能退出。", UiTheme.Warning, UiTheme.WarningBg);
 
     private static TextBox CreatePathBox(string accessibleName) => new()
     {
         ReadOnly = true,
-        BackColor = UiTheme.Surface,
+        BackColor = UiTheme.SurfaceSoft,
         ForeColor = UiTheme.Ink,
         Font = UiTheme.Ui(10f),
         BorderStyle = BorderStyle.None,
@@ -508,7 +507,7 @@ public sealed class DoorRenameWorkspace : UserControl
         _tips.SetToolTip(_outputBox, output);
         RefreshOverwriteHint();
         UpdateInteractiveState();
-        SetStatus("已载入文件：请点击“修改门板名称”查看筛选结果并确认。", UiTheme.Accent, UiTheme.InfoBg);
+        SetStatus("已选择文件。点击“修改门板名称”查看筛选结果。", UiTheme.Accent, UiTheme.InfoBg);
         _renameButton.Focus();
     }
 
@@ -522,18 +521,17 @@ public sealed class DoorRenameWorkspace : UserControl
         }
         bool exists = false;
         try { exists = File.Exists(_outputPath); } catch { }
-        _hintLabel.Visible = true;
         if (exists)
         {
-            _hintLabel.Text = "⚠ 默认导出位置已有同名文件：导出时将确认是否覆盖。";
+            _hintLabel.Text = "同名文件已存在，导出时会先询问是否覆盖。";
             _hintLabel.ForeColor = UiTheme.Warning;
             _hintLabel.BackColor = UiTheme.WarningBg;
+            _hintLabel.Visible = true;
         }
         else
         {
-            _hintLabel.Text = "默认导出到此处；导出时可选择其他保存位置。";
-            _hintLabel.ForeColor = UiTheme.Success;
-            _hintLabel.BackColor = UiTheme.SuccessBg;
+            _hintLabel.Visible = false;
+            _hintLabel.Text = string.Empty;
         }
     }
 
@@ -543,6 +541,7 @@ public sealed class DoorRenameWorkspace : UserControl
         _statusLabel.ForeColor = foreground;
         _statusDot.ForeColor = foreground;
         _statusPanel.BackColor = background;
+        _statusLabel.AccessibleDescription = text;
     }
 
     private async Task ModifyNamesAsync()
@@ -554,7 +553,7 @@ public sealed class DoorRenameWorkspace : UserControl
         _busy = true;
         _busyAction = BusyAction.Modifying;
         UpdateInteractiveState();
-        SetStatus("正在筛选门板（只读，不写文件）…", UiTheme.Accent, UiTheme.InfoBg);
+        SetStatus("正在筛选门板…", UiTheme.Accent, UiTheme.InfoBg);
 
         ScreeningResult? screening = null;
         ProcessingException? screenError = null;
@@ -572,7 +571,7 @@ public sealed class DoorRenameWorkspace : UserControl
         if (screening is null)
         {
             ProcessingException failure = screenError ?? new ProcessingException("程序异常", "发生未预期错误，筛选已停止，未修改、未写入任何文件。", filePath: inputPath);
-            SetStatus("筛选已停止", UiTheme.Error, UiTheme.ErrorBg);
+            SetStatus("筛选未完成", UiTheme.Error, UiTheme.ErrorBg);
             try
             {
                 using var err = new ErrorDialog(failure, inputPath, _outputPath);
@@ -585,8 +584,8 @@ public sealed class DoorRenameWorkspace : UserControl
                 UpdateInteractiveState();
                 RefreshOverwriteHint();
                 SetStatus(_prepared is not null
-                    ? "筛选已停止：未修改、未写入任何文件。之前完成的待导出结果仍保留。"
-                    : "筛选已停止：未修改、未写入任何文件。可检查文件后重新点击“修改门板名称”。",
+                    ? "筛选未完成；原文件未修改。可检查后重试。之前完成的待导出结果仍保留。"
+                    : "筛选未完成；原文件未修改。可检查后重试。",
                     UiTheme.Ink, UiTheme.InfoBg);
                 if (_exportButton.Enabled) _exportButton.Focus(); else _renameButton.Focus();
             }
@@ -622,12 +621,12 @@ public sealed class DoorRenameWorkspace : UserControl
             UpdateInteractiveState();
             if (_prepared is not null)
             {
-                SetStatus("已取消本次修改：之前完成的待导出结果仍保留，可继续点击“导出后处理文件”。", UiTheme.Accent, UiTheme.InfoBg);
+                SetStatus("已取消修改：之前的待导出结果仍保留，可继续点击“导出后处理文件”。", UiTheme.Accent, UiTheme.InfoBg);
                 _exportButton.Focus();
             }
             else
             {
-                SetStatus("已取消修改：未修改、未写入任何文件。", UiTheme.Ink, UiTheme.InfoBg);
+                SetStatus("已取消修改：原文件未修改，没有写入任何文件。", UiTheme.Ink, UiTheme.InfoBg);
                 _renameButton.Focus();
             }
             return;
@@ -637,7 +636,7 @@ public sealed class DoorRenameWorkspace : UserControl
         _prepared = null;
         _lastExportPath = null;
         UpdateInteractiveState();
-        SetStatus("正在确认并修改门板名称（在内存中生成、复核，不写入文件）…", UiTheme.Accent, UiTheme.InfoBg);
+        SetStatus("正在修改并复核门板名称…", UiTheme.Accent, UiTheme.InfoBg);
 
         PreparedModification? prepared = null;
         ProcessingException? prepareError = null;
@@ -659,7 +658,7 @@ public sealed class DoorRenameWorkspace : UserControl
             _outputBox.Text = _outputPath;
             _tips.SetToolTip(_outputBox, _outputPath);
             RefreshOverwriteHint();
-            SetStatus("修改完成（尚未导出）：正在显示修改报告。", UiTheme.Success, UiTheme.SuccessBg);
+            SetStatus("修改完成，尚未导出。", UiTheme.Success, UiTheme.SuccessBg);
             try
             {
                 using var report = new ReportForm(prepared);
@@ -677,7 +676,7 @@ public sealed class DoorRenameWorkspace : UserControl
                 UpdateInteractiveState();
                 RefreshOverwriteHint();
                 if (ReferenceEquals(_prepared, prepared))
-                    SetStatus("修改完成（尚未导出）：请点击“导出后处理文件”选择保存位置。", UiTheme.Success, UiTheme.SuccessBg);
+                    SetStatus("修改完成，尚未导出。请点击“导出后处理文件”。", UiTheme.Success, UiTheme.SuccessBg);
                 if (_exportButton.Enabled) _exportButton.Focus(); else _renameButton.Focus();
             }
         }
@@ -685,7 +684,7 @@ public sealed class DoorRenameWorkspace : UserControl
         {
             _prepared = null;
             ProcessingException failure = prepareError ?? new ProcessingException("程序异常", "发生未预期错误，修改已停止，未修改、未写入任何文件。", filePath: inputPath);
-            SetStatus("修改已停止", UiTheme.Error, UiTheme.ErrorBg);
+            SetStatus("修改未完成", UiTheme.Error, UiTheme.ErrorBg);
             try
             {
                 using var err = new ErrorDialog(failure, inputPath, _outputPath);
@@ -697,7 +696,7 @@ public sealed class DoorRenameWorkspace : UserControl
                 _busyAction = BusyAction.None;
                 UpdateInteractiveState();
                 RefreshOverwriteHint();
-                SetStatus("修改已停止：未修改、未写入任何文件。可检查输入后重新点击“修改门板名称”。", UiTheme.Ink, UiTheme.InfoBg);
+                SetStatus("修改未完成；原文件未修改。可检查后重试。", UiTheme.Ink, UiTheme.InfoBg);
                 _renameButton.Focus();
             }
         }
@@ -768,7 +767,7 @@ public sealed class DoorRenameWorkspace : UserControl
         _busy = true;
         _busyAction = BusyAction.Exporting;
         UpdateInteractiveState();
-        SetStatus("正在导出后处理文件（写入所选路径）…", UiTheme.Accent, UiTheme.InfoBg);
+        SetStatus("正在导出后处理文件…", UiTheme.Accent, UiTheme.InfoBg);
 
         ProcessingResult? result = null;
         ProcessingException? exportError = null;
@@ -791,7 +790,7 @@ public sealed class DoorRenameWorkspace : UserControl
         {
             _lastExportPath = result.OutputPath;
             RefreshOverwriteHint();
-            SetStatus("导出成功：" + result.OutputPath + "。可再次导出，或重新修改。", UiTheme.Success, UiTheme.SuccessBg);
+            SetStatus("导出成功：" + result.OutputPath + "。可再次导出。", UiTheme.Success, UiTheme.SuccessBg);
             MessageBox.Show(DialogOwner,
                 "后处理文件已导出：\r\n" + result.OutputPath + "\r\n\r\n文件大小：" + prepared.OutputSize + " 字节\r\n" +
                 (result.OverwroteExisting ? "已覆盖已有文件。" : "已新建文件。") +
@@ -813,7 +812,7 @@ public sealed class DoorRenameWorkspace : UserControl
             {
                 RefreshOverwriteHint();
                 UpdateInteractiveState();
-                SetStatus("导出未完成：已确认的修改结果仍保留，可更换保存位置后再次导出。", UiTheme.Ink, UiTheme.InfoBg);
+                SetStatus("导出未完成；待导出结果仍保留，可更换位置后重试。", UiTheme.Ink, UiTheme.InfoBg);
                 _exportButton.Focus();
             }
         }
@@ -827,6 +826,8 @@ public sealed class DoorRenameWorkspace : UserControl
         bool exportEnabled = !_busy && hasFile && _prepared is not null;
         _renameButton.Enabled = renameEnabled;
         _exportButton.Enabled = exportEnabled;
+        UiTheme.SetButtonVariant(_renameButton, _prepared is null ? UiButtonVariant.Primary : UiButtonVariant.Secondary);
+        UiTheme.SetButtonVariant(_exportButton, _prepared is not null ? UiButtonVariant.Primary : UiButtonVariant.Secondary);
         UiTheme.SetPrimaryAvailable(_renameButton, renameEnabled);
         UiTheme.SetPrimaryAvailable(_exportButton, exportEnabled);
         _renameButton.Text = _busy && _busyAction == BusyAction.Modifying ? "修改中…" : "修改门板名称";

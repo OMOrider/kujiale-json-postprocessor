@@ -13,6 +13,7 @@ public sealed class MaterialTextWorkspace : UserControl
     private readonly Button _copyButton;
     private readonly Label _statusLabel;
     private readonly RoundedPanel _statusPanel;
+    private readonly ProgressBar _progressBar;
     private readonly Func<string, MaterialTextProcessResult> _processor;
     private readonly Action<string> _copyText;
     private string? _resultText;
@@ -47,21 +48,21 @@ public sealed class MaterialTextWorkspace : UserControl
             BackColor = UiTheme.Background
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 78F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76F));
 
         var materialFlowHint = new Label
         {
             Dock = DockStyle.Fill,
             AutoSize = false,
-            Text = "① 粘贴处理前的 JSON   →   ② 修正材质字段   →   ③ 显式复制结果",
+            Text = "粘贴 JSON  →  修正材质字段  →  复制结果",
             Font = UiTheme.Ui(9f, FontStyle.Bold),
             ForeColor = Color.FromArgb(34, 85, 104),
             BackColor = UiTheme.BadgeBack,
             TextAlign = ContentAlignment.MiddleCenter,
             Padding = new Padding(10, 0, 10, 0),
-            Margin = new Padding(24, 14, 24, 0),
+            Margin = new Padding(24, 12, 24, 0),
             AutoEllipsis = true,
             UseMnemonic = false
         };
@@ -91,7 +92,7 @@ public sealed class MaterialTextWorkspace : UserControl
         content.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
         content.RowStyles.Add(new RowStyle(SizeType.Absolute, 64F));
 
-        var inputLabel = UiTheme.TextLabel("1. 粘贴处理前的 JSON 文本（可编辑）", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
+        var inputLabel = UiTheme.TextLabel("处理前的 JSON（可编辑）", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
         inputLabel.Name = "lblMaterialInput";
         content.Controls.Add(inputLabel, 0, 0);
 
@@ -108,11 +109,11 @@ public sealed class MaterialTextWorkspace : UserControl
             MaxLength = 0,
             BorderStyle = BorderStyle.None,
             Dock = DockStyle.Fill,
-            Font = new Font(FontFamily.GenericMonospace, 9.5f),
+            Font = UiTheme.Mono(10f),
             BackColor = UiTheme.Surface,
             ForeColor = UiTheme.Ink,
             ShortcutsEnabled = true,
-            PlaceholderText = "在这里粘贴处理前的 JSON 文本（Ctrl+V）",
+            PlaceholderText = "粘贴处理前的 JSON（Ctrl+V）",
             Margin = Padding.Empty
         };
         _inputBox.TextChanged += OnInputTextChanged;
@@ -120,7 +121,7 @@ public sealed class MaterialTextWorkspace : UserControl
         inputShell.Controls.Add(_inputBox);
         content.Controls.Add(inputShell, 0, 1);
 
-        var outputLabel = UiTheme.TextLabel("2. 修正结果（只读）", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
+        var outputLabel = UiTheme.TextLabel("修正结果（只读）", UiTheme.Ui(10.5f, FontStyle.Bold), UiTheme.Ink, 6);
         outputLabel.Margin = new Padding(0, 12, 0, 6);
         outputLabel.Name = "lblMaterialOutput";
         content.Controls.Add(outputLabel, 0, 2);
@@ -139,12 +140,12 @@ public sealed class MaterialTextWorkspace : UserControl
             ReadOnly = true,
             BorderStyle = BorderStyle.None,
             Dock = DockStyle.Fill,
-            Font = new Font(FontFamily.GenericMonospace, 9.5f),
+            Font = UiTheme.Mono(10f),
             BackColor = UiTheme.SurfaceSoft,
             ForeColor = UiTheme.Ink,
             ShortcutsEnabled = true,
             TabStop = true,
-            PlaceholderText = "点击“修正材质字段”后，结果会显示在这里。",
+            PlaceholderText = "处理后的结果会显示在这里。",
             Margin = Padding.Empty
         };
         var outputShell = MakeTextShell();
@@ -156,11 +157,23 @@ public sealed class MaterialTextWorkspace : UserControl
             Name = "panelMaterialStatus",
             Dock = DockStyle.Fill,
             BackColor = UiTheme.InfoBg,
-            BorderColor = Color.FromArgb(206, 224, 236),
+            BorderColor = UiTheme.CardBorder,
             BorderWidth = 1f,
-            CornerRadius = 12,
+            CornerRadius = 10,
             Margin = new Padding(0, 10, 0, 0)
         };
+        var statusLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Padding = new Padding(16, 0, 14, 0),
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty
+        };
+        statusLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        statusLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        statusLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         _statusLabel = new Label
         {
             Name = "lblMaterialStatus",
@@ -168,13 +181,26 @@ public sealed class MaterialTextWorkspace : UserControl
             Dock = DockStyle.Fill,
             AutoSize = false,
             TextAlign = ContentAlignment.MiddleLeft,
-            Font = UiTheme.Ui(9.25f, FontStyle.Bold),
+            AutoEllipsis = true,
+            Font = UiTheme.Ui(9.5f, FontStyle.Bold),
             ForeColor = UiTheme.Ink,
             BackColor = UiTheme.InfoBg,
-            Padding = new Padding(14, 0, 12, 0),
+            Padding = new Padding(0),
+            Margin = Padding.Empty,
             UseMnemonic = false
         };
-        _statusPanel.Controls.Add(_statusLabel);
+        _progressBar = new ProgressBar
+        {
+            Style = ProgressBarStyle.Marquee,
+            MarqueeAnimationSpeed = 28,
+            Width = 124,
+            Height = 12,
+            Visible = false,
+            Anchor = AnchorStyles.Right
+        };
+        statusLayout.Controls.Add(_statusLabel, 0, 0);
+        statusLayout.Controls.Add(_progressBar, 1, 0);
+        _statusPanel.Controls.Add(statusLayout);
         content.Controls.Add(_statusPanel, 0, 4);
         body.Controls.Add(content);
         root.Controls.Add(body, 0, 1);
@@ -223,7 +249,7 @@ public sealed class MaterialTextWorkspace : UserControl
         var footerNote = new Label
         {
             AutoSize = true,
-            Text = "仅内存处理；只有点击“复制结果”才会写入剪贴板。",
+            Text = "不会保存文件；点击“复制结果”后写入剪贴板。",
             Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
             BackColor = Color.Transparent,
@@ -240,7 +266,7 @@ public sealed class MaterialTextWorkspace : UserControl
 
         Controls.Add(root);
         UpdateInteractiveState();
-        SetStatus("请粘贴处理前的 JSON 文本，再点击“修正材质字段”。", UiTheme.Ink, UiTheme.InfoBg);
+        SetStatus("粘贴处理前的 JSON，然后点击“修正材质字段”。", UiTheme.Ink, UiTheme.InfoBg);
     }
 
     internal string? ResultText => _resultText;
@@ -256,7 +282,7 @@ public sealed class MaterialTextWorkspace : UserControl
     }
 
     internal void WarnBusyClose() =>
-        SetStatus("正在处理，完成当前操作后才能退出。", UiTheme.Warning, UiTheme.WarningBg);
+        SetStatus("正在处理，完成后才能退出。", UiTheme.Warning, UiTheme.WarningBg);
 
     private static RoundedPanel MakeTextShell() => new()
     {
@@ -264,8 +290,8 @@ public sealed class MaterialTextWorkspace : UserControl
         BackColor = UiTheme.Surface,
         BorderColor = UiTheme.Border,
         BorderWidth = 1f,
-        CornerRadius = 12,
-        Padding = new Padding(8, 6, 4, 6),
+        CornerRadius = 10,
+        Padding = new Padding(10, 8, 6, 8),
         Margin = Padding.Empty
     };
 
@@ -277,8 +303,8 @@ public sealed class MaterialTextWorkspace : UserControl
         if (!_busy)
         {
             SetStatus(string.IsNullOrWhiteSpace(_inputBox.Text)
-                    ? "请粘贴处理前的 JSON 文本，再点击“修正材质字段”。"
-                    : "输入已修改，请点击“修正材质字段”重新处理。",
+                    ? "粘贴处理前的 JSON，然后点击“修正材质字段”。"
+                    : "输入已修改，请重新处理。",
                 UiTheme.Ink, UiTheme.InfoBg);
         }
         UpdateInteractiveState();
@@ -301,7 +327,7 @@ public sealed class MaterialTextWorkspace : UserControl
         _busy = true;
         _resultText = null;
         _outputBox.Clear();
-        SetStatus("正在内存中解析并修正材质字段…", UiTheme.Ink, UiTheme.InfoBg);
+        SetStatus("正在解析并修正材质字段…", UiTheme.Ink, UiTheme.InfoBg);
         UpdateInteractiveState();
 
         try
@@ -315,7 +341,7 @@ public sealed class MaterialTextWorkspace : UserControl
             {
                 _resultText = null;
                 _outputBox.Clear();
-                SetStatus("输入在处理期间发生变化，本次结果已丢弃；请重新点击“修正材质字段”。", UiTheme.Warning, UiTheme.WarningBg);
+                SetStatus("输入已变化，本次结果已丢弃；请重新处理。", UiTheme.Warning, UiTheme.WarningBg);
                 return;
             }
 
@@ -323,11 +349,11 @@ public sealed class MaterialTextWorkspace : UserControl
             _outputBox.Text = result.OutputText;
             if (result.ModifiedGroupCount > 0)
             {
-                SetStatus($"已修正 {result.ModifiedGroupCount} 组 / {result.ModifiedStringCount} 个字符串，仅在内存，尚未复制。", UiTheme.Success, UiTheme.SuccessBg);
+                SetStatus($"已修正 {result.ModifiedGroupCount} 组 / {result.ModifiedStringCount} 个字符串，尚未复制。", UiTheme.Success, UiTheme.SuccessBg);
             }
             else
             {
-                SetStatus("未发现需修正的旧材质字段，无需修改；输出与输入一致，尚未复制。", UiTheme.Ink, UiTheme.InfoBg);
+                SetStatus("未发现需要修正的材质字段；输出与输入一致，尚未复制。", UiTheme.Ink, UiTheme.InfoBg);
             }
         }
         catch (ProcessingException ex)
@@ -338,11 +364,11 @@ public sealed class MaterialTextWorkspace : UserControl
                 _outputBox.Clear();
                 if (HasInputChangedSince(version, snapshot))
                 {
-                    SetStatus("输入在处理期间发生变化，本次结果已丢弃；请重新点击“修正材质字段”。", UiTheme.Warning, UiTheme.WarningBg);
+                    SetStatus("输入已变化，本次结果已丢弃；请重新处理。", UiTheme.Warning, UiTheme.WarningBg);
                 }
                 else
                 {
-                    SetStatus($"修正失败（{ex.Stage}）：{ex.Message} 已清空旧结果；输入文本未被修改。", UiTheme.Error, UiTheme.ErrorBg);
+                    SetStatus($"修正失败（{ex.Stage}）：{ex.Message}。输入文本未修改，旧结果已清空。", UiTheme.Error, UiTheme.ErrorBg);
                 }
             }
         }
@@ -354,11 +380,11 @@ public sealed class MaterialTextWorkspace : UserControl
                 _outputBox.Clear();
                 if (HasInputChangedSince(version, snapshot))
                 {
-                    SetStatus("输入在处理期间发生变化，本次结果已丢弃；请重新点击“修正材质字段”。", UiTheme.Warning, UiTheme.WarningBg);
+                    SetStatus("输入已变化，本次结果已丢弃；请重新处理。", UiTheme.Warning, UiTheme.WarningBg);
                 }
                 else
                 {
-                    SetStatus("修正失败：" + ex.Message + " 已清空旧结果；输入文本未被修改。", UiTheme.Error, UiTheme.ErrorBg);
+                    SetStatus("修正失败：" + ex.Message + "。输入文本未修改，旧结果已清空。", UiTheme.Error, UiTheme.ErrorBg);
                 }
             }
         }
@@ -383,7 +409,7 @@ public sealed class MaterialTextWorkspace : UserControl
         catch (Exception ex)
         {
             // 复制失败不清掉有效结果，用户可处理剪贴板占用后重试。
-            SetStatus("复制失败：" + ex.Message + " 结果仍保留，可再次点击“复制结果”。", UiTheme.Error, UiTheme.ErrorBg);
+            SetStatus("复制失败：" + ex.Message + "。结果仍保留，可重试。", UiTheme.Error, UiTheme.ErrorBg);
         }
     }
 
@@ -409,6 +435,7 @@ public sealed class MaterialTextWorkspace : UserControl
         _copyButton.Enabled = copyEnabled;
         _inputBox.Enabled = !_busy;
         _processButton.Text = _busy ? "正在处理…" : "修正材质字段";
+        _progressBar.Visible = _busy;
         StateChanged?.Invoke();
     }
 }

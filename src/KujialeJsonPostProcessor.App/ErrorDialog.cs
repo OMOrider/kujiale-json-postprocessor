@@ -8,7 +8,7 @@ public sealed class ErrorDialog : Form
 {
     public ErrorDialog(ProcessingException failure, string inputPath, string? outputPath)
     {
-        Text = "处理失败 — 处理已停止";
+        Text = "处理未完成";
         Icon = SystemIcons.Error;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -33,38 +33,11 @@ public sealed class ErrorDialog : Form
             BackColor = UiTheme.Background
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76F));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
 
-        var header = new GradientPanel
-        {
-            Dock = DockStyle.Fill,
-            GradientStart = Color.FromArgb(109, 28, 38),
-            GradientEnd = Color.FromArgb(177, 52, 63),
-            Margin = Padding.Empty
-        };
-        UiTheme.PaintHeaderArt(header, Color.FromArgb(255, 178, 178));
-        var title = new Label
-        {
-            AutoSize = true,
-            Text = "! 处理已停止",
-            Font = UiTheme.Ui(20f, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = Color.Transparent,
-            Location = new Point(26, 11)
-        };
-        var subtitle = new Label
-        {
-            AutoSize = true,
-            Text = "本次操作失败，未显示成功报告；关闭本窗口后本次操作结束，不自动重试。",
-            Font = UiTheme.Ui(9.5f),
-            ForeColor = Color.FromArgb(255, 224, 224),
-            BackColor = Color.Transparent,
-            Location = new Point(29, 48)
-        };
-        header.Controls.Add(title);
-        header.Controls.Add(subtitle);
+        var header = UiTheme.DialogHeader("处理未完成", "请查看失败阶段、原因和相关文件。", UiTheme.Error);
         root.Controls.Add(header, 0, 0);
 
         var body = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Surface, Padding = new Padding(26, 18, 26, 12), Margin = Padding.Empty, AutoScroll = true };

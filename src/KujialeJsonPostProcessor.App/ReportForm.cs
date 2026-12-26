@@ -12,7 +12,7 @@ public sealed class ReportForm : Form
     public ReportForm(PreparedModification result)
     {
         _result = result;
-        Text = "修改报告 — 已完成，尚未导出";
+        Text = "修改报告 — 尚未导出";
         Icon = SystemIcons.Application;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -37,41 +37,16 @@ public sealed class ReportForm : Form
             BackColor = UiTheme.Background
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 82F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76F));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 150F));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 118F));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64F));
 
-        // 成功横幅
-        var header = new GradientPanel
-        {
-            Dock = DockStyle.Fill,
-            GradientStart = Color.FromArgb(11, 82, 63),
-            GradientEnd = Color.FromArgb(14, 132, 107),
-            Margin = Padding.Empty
-        };
-        UiTheme.PaintHeaderArt(header, Color.FromArgb(120, 228, 180));
-        var title = new Label
-        {
-            AutoSize = true,
-            Text = "✓ 修改完成（尚未导出）",
-            Font = UiTheme.Ui(20f, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = Color.Transparent,
-            Location = new Point(26, 11)
-        };
-        var subtitle = new Label
-        {
-            AutoSize = true,
-            Text = "门板名称已在内存中修改并复核；尚未写入磁盘。请点击“退出”，再导出后处理文件。",
-            Font = UiTheme.Ui(9.5f),
-            ForeColor = Color.FromArgb(207, 235, 221),
-            BackColor = Color.Transparent,
-            Location = new Point(29, 49)
-        };
-        header.Controls.Add(title);
-        header.Controls.Add(subtitle);
+        var header = UiTheme.DialogHeader(
+            "修改完成，尚未导出",
+            "关闭报告后，在主窗口点击“导出后处理文件”。",
+            UiTheme.Success);
         root.Controls.Add(header, 0, 0);
 
         // 运行信息
@@ -152,7 +127,7 @@ public sealed class ReportForm : Form
         var footnote = new Label
         {
             AutoSize = true,
-            Text = "修改已完成但尚未写入磁盘；点击“退出”回主窗口，再点“导出后处理文件”。",
+            Text = "关闭报告不会自动导出。",
             Font = UiTheme.Ui(9f),
             ForeColor = UiTheme.Muted,
             BackColor = Color.Transparent,
@@ -160,9 +135,9 @@ public sealed class ReportForm : Form
             Margin = new Padding(18, 0, 10, 0)
         };
 
-        var closeButton = UiTheme.PrimaryButton("退出");
+        var closeButton = UiTheme.PrimaryButton("关闭报告");
         closeButton.Name = "btnExitReport";
-        closeButton.AccessibleName = "退出修改报告";
+        closeButton.AccessibleName = "关闭报告";
         closeButton.Width = 104;
         closeButton.Height = 40;
         closeButton.Margin = new Padding(0);
@@ -224,70 +199,18 @@ public sealed class ReportForm : Form
 
     private static Panel BuildSummaryPanel(ReportSummary s)
     {
-        var outer = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Background, Padding = new Padding(24, 4, 24, 12), Margin = Padding.Empty };
-        var table = new TableLayoutPanel
+        var metrics = new (string Caption, int Value)[]
         {
-            Dock = DockStyle.Fill,
-            ColumnCount = 8,
-            RowCount = 1,
-            BackColor = Color.Transparent,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
+            ("主树扫描模型", s.ScannedModels),
+            ("合格父模型", s.QualifiedParents),
+            ("直接子模型", s.DirectChildren),
+            ("命中 KMFX", s.MatchedCandidates),
+            ("排除中间件", s.ExcludedMiddle),
+            ("最终目标", s.FinalTargets),
+            ("实际改名", s.Modified),
+            ("名称已符合", s.AlreadyConforming)
         };
-        for (int i = 0; i < 8; i++) table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 12.5F));
-        table.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-        var metrics = new (string Caption, int Value, Color Accent)[]
-        {
-            ("主树扫描模型数", s.ScannedModels, Color.FromArgb(77, 103, 125)),
-            ("合格父模型数", s.QualifiedParents, Color.FromArgb(37, 97, 148)),
-            ("直接子模型数", s.DirectChildren, Color.FromArgb(37, 97, 148)),
-            ("命中 KMFX 模型数", s.MatchedCandidates, Color.FromArgb(94, 77, 145)),
-            ("排除“中间件”", s.ExcludedMiddle, Color.FromArgb(160, 103, 29)),
-            ("最终目标模型数", s.FinalTargets, Color.FromArgb(22, 105, 84)),
-            ("实际改名数", s.Modified, Color.FromArgb(22, 105, 84)),
-            ("名称已符合数", s.AlreadyConforming, Color.FromArgb(80, 104, 122))
-        };
-
-        for (int i = 0; i < metrics.Length; i++)
-        {
-            var m = metrics[i];
-            var card = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = UiTheme.Surface,
-                Margin = new Padding(4, 0, 4, 0),
-                AccessibleName = m.Caption + "：" + m.Value,
-                BorderColor = Color.FromArgb(221, 230, 238),
-                BorderWidth = 1f,
-                CornerRadius = 12
-            };
-            var stripe = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = m.Accent };
-            var value = new Label
-            {
-                AutoSize = true,
-                Text = m.Value.ToString(),
-                Font = UiTheme.Ui(19f, FontStyle.Bold),
-                ForeColor = m.Accent,
-                BackColor = Color.Transparent,
-                Location = new Point(14, 12)
-            };
-            var caption = new Label
-            {
-                AutoSize = true,
-                Text = m.Caption,
-                Font = UiTheme.Ui(8.8f),
-                ForeColor = UiTheme.Muted,
-                BackColor = Color.Transparent,
-                Location = new Point(14, 57)
-            };
-            card.Controls.Add(caption);
-            card.Controls.Add(value);
-            card.Controls.Add(stripe);
-            table.Controls.Add(card, i, 0);
-        }
-        outer.Controls.Add(table);
-        return outer;
+        return UiTheme.SummaryStrip(metrics);
     }
 
     private static TabPage BuildTargetsTab(PreparedModification result)
@@ -300,7 +223,7 @@ public sealed class ReportForm : Form
         var note = new Label
         {
             AutoSize = true,
-            Text = "按稳定遍历顺序编号。修改已在内存中完成，尚未导出文件；下表展示目标的新 modelName 和状态。表格可横向、纵向滚动。",
+            Text = "以下为本次修改结果；表格可横向、纵向滚动。",
             Font = UiTheme.Ui(8.8f),
             ForeColor = UiTheme.Muted,
             BackColor = UiTheme.Surface,

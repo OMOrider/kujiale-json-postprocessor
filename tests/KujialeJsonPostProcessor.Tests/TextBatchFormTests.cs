@@ -69,7 +69,7 @@ internal static partial class Program
         AssertTrue(output.Multiline && output.ReadOnly && !output.WordWrap && output.ScrollBars == ScrollBars.Both, "output is read-only multiline nowrap with both scrollbars");
         AssertTrue(!processButton.Enabled && !copyButton.Enabled, "empty input disables process and copy");
         AssertTrue(input.Enabled, "empty workspace input remains usable");
-        AssertContains("请粘贴", status.Text, "initial status asks for input");
+        AssertContains("粘贴处理前的 JSON", status.Text, "initial status asks for JSON input");
 
         string before = MaterialSevenJson();
         string expected = before.Replace(SevenMaterialOldTriplet, SevenMaterialNewTriplet, StringComparison.Ordinal);
@@ -100,7 +100,7 @@ internal static partial class Program
         AssertTrue(form.ResultText is null && output.Text.Length == 0 && !copyButton.Enabled, "malformed JSON clears result/output/copy");
         AssertContains("修正失败", status.Text, "malformed JSON shows a failure");
         AssertContains("解析 JSON 文本", status.Text, "malformed JSON reports its parse stage");
-        AssertContains("输入文本未被修改", status.Text, "malformed JSON says input text is unchanged");
+        AssertContains("输入文本未修改", status.Text, "malformed JSON says input text is unchanged");
 
         string noHit = "{\"a\":[\"x\",\"y_z\",\"third\"]}";
         input.Text = noHit;
@@ -108,7 +108,7 @@ internal static partial class Program
         AssertEqual(3, calls, "no-hit reached one processor call");
         AssertEqual(noHit, form.ResultText, "no-hit result equals exactly input");
         AssertEqual(noHit, output.Text, "no-hit output equals exactly input");
-        AssertContains("无需修改", status.Text, "no-hit status is explicit");
+        AssertContains("未发现需要修正的材质字段", status.Text, "no-hit status is explicit");
         AssertTrue(copyButton.Enabled, "no-hit still exposes explicit copy of unchanged output");
         AssertEqual(0, copyCalls, "no-hit also never copies implicitly");
 
@@ -146,8 +146,8 @@ internal static partial class Program
             AssertTrue(form.ResultText is null && output.Text.Length == 0, "failure clears old result and output");
             AssertTrue(!copyButton.Enabled, "failure disables copy");
             AssertContains("修正失败（复核输出文本）：模拟失败", status.Text, "failure shows stage and detail");
-            AssertContains("已清空旧结果", status.Text, "failure says previous result cleared");
-            AssertContains("输入文本未被修改", status.Text, "failure preserves input guarantee");
+            AssertContains("旧结果已清空", status.Text, "failure says previous result cleared");
+            AssertContains("输入文本未修改", status.Text, "failure preserves input guarantee");
         }
 
         int busyCalls = 0;
@@ -169,10 +169,14 @@ internal static partial class Program
         busyInput.Text = "{\"a\":[\"基材\",\"甲_乙\",\"\"]}";
         using var busyMain = new MainForm(busyForm);
         busyMain.ShowMaterialWorkspace();
+        busyMain.Show();
+        Application.DoEvents();
         Button busyNavDoor = FindMaterialControl<Button>(busyMain, "btnNavDoorRename");
         Button busyNavMaterial = FindMaterialControl<Button>(busyMain, "btnNavMaterialText");
         Button busyExit = FindMaterialControl<Button>(busyMain, "btnExit");
         AssertTrue(busyMain.IsBusy == false && busyNavDoor.Enabled && busyExit.Enabled, "idle material workspace host allows leaving or exit");
+        Label busyHint = FindMaterialControl<Label>(busyMain, "lblWorkspaceHint");
+        AssertTrue(!busyHint.Visible && busyHint.Text.Length == 0, "idle shell hint stays hidden on the material workspace");
 
         Task first = busyForm.ProcessMaterialAsync();
         try
@@ -194,7 +198,8 @@ internal static partial class Program
             var closeArgs = new FormClosingEventArgs(CloseReason.UserClosing, cancel: false);
             closing!.Invoke(busyMain, new object?[] { busyMain, closeArgs });
             AssertTrue(closeArgs.Cancel, "busy FormClosing request is canceled");
-            AssertContains("完成当前操作后才能退出", busyStatus.Text, "busy close attempt explains why it is blocked");
+            AssertContains("完成后才能退出", busyStatus.Text, "busy close attempt explains why it is blocked");
+            AssertTrue(busyHint.Visible && busyHint.Text == "正在处理，请稍候；完成前不能切换或退出。", "busy shell shows only the actionable wait message");
         }
         finally
         {
@@ -206,6 +211,7 @@ internal static partial class Program
         AssertEqual(1, busyCalls, "single processing call across busy/reentry");
         AssertTrue(busyProcess.Enabled && busyCopy.Enabled && busyInput.Enabled, "all interactive state restored after success");
         AssertTrue(!busyMain.IsBusy && busyNavDoor.Enabled && busyExit.Enabled, "success restores shell navigation and global exit");
+        AssertTrue(!busyHint.Visible && busyHint.Text.Length == 0, "busy hint disappears again when work ends");
         AssertContains("已修正 1 组 / 3 个字符串", busyStatus.Text, "success status after releasing busy gate");
         AssertEqual("{\"a\":[\"甲/乙\",\"甲\",\"乙\"]}", busyForm.ResultText, "busy-blocked result applied after release");
 
@@ -242,8 +248,8 @@ internal static partial class Program
         AssertTrue(!staleForm.IsBusy, "stale-input processing returned to idle");
         AssertTrue(staleForm.ResultText is null && staleOutput.Text.Length == 0, "programmatic edit during processing discards stale result");
         AssertTrue(!staleCopy.Enabled, "stale result cannot be copied");
-        AssertContains("输入在处理期间发生变化", staleStatus.Text, "stale result status explains it was discarded");
-        AssertContains("请重新点击", staleStatus.Text, "stale result asks for explicit reprocessing");
+        AssertContains("输入已变化", staleStatus.Text, "stale result status explains it was discarded");
+        AssertContains("请重新处理", staleStatus.Text, "stale result asks for explicit reprocessing");
 
 
         int staleFailureCalls = 0;
@@ -278,8 +284,8 @@ internal static partial class Program
         AssertTrue(!staleFailureForm.IsBusy, "stale failed processing returned to idle");
         AssertTrue(staleFailureForm.ResultText is null && staleFailureOutput.Text.Length == 0, "stale failure has no result or output");
         AssertTrue(!staleFailureCopy.Enabled, "stale failure cannot be copied");
-        AssertContains("输入在处理期间发生变化", staleFailureStatus.Text, "stale failure still explains the input changed");
-        AssertTrue(!staleFailureStatus.Text.Contains("正在内存中解析", StringComparison.Ordinal), "stale failure must not leave the processing status behind");
+        AssertContains("输入已变化", staleFailureStatus.Text, "stale failure still explains the input changed");
+        AssertTrue(!staleFailureStatus.Text.Contains("正在解析并修正材质字段", StringComparison.Ordinal), "stale failure must not leave the processing status behind");
     }
 
     private static void TestMaterialTextUiExplicitCopyAndFailure()
@@ -336,6 +342,10 @@ internal static partial class Program
         AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆单JSON后处理"), "new product title is visible in the header");
         AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆"), "new brand monogram replaces old K mark");
         AssertTrue(!DescendantLabels(main).Any(l => l.Text.Contains("酷家乐JSON后处理", StringComparison.Ordinal)), "old product name is gone from UI labels");
+        AssertTrue(!DescendantLabels(main).Any(l => l.Text.Contains("两个独立工作区", StringComparison.Ordinal) || l.Text.Contains("切换时各自现场保留", StringComparison.Ordinal)), "implementation-facing workspace hint copy is removed from the UI");
+        AssertTrue(DescendantLabels(main).Any(l => l.Text == "门板改名与材质字段修正"), "brand subtitle states the two tasks without implementation jargon");
+        Label idleHint = FindMaterialControl<Label>(main, "lblWorkspaceHint");
+        AssertTrue(!idleHint.Visible && idleHint.Text.Length == 0, "idle nav hint is hidden instead of teaching internal workspace mechanics");
 
         Button navDoor = FindMaterialControl<Button>(main, "btnNavDoorRename");
         Button navMaterial = FindMaterialControl<Button>(main, "btnNavMaterialText");
@@ -373,6 +383,7 @@ internal static partial class Program
         AssertTrue(main.DoorWorkspace.Visible && !main.MaterialWorkspace.Visible, "initial workspace visibility shows only door page");
         AssertTrue(main.AcceptButton is null, "initial no-file door page has no default action");
         AssertTrue(navDoor.Enabled && navMaterial.Enabled && exit.Enabled, "top nav and exit usable while idle");
+        AssertTrue(rename is UiButton { Variant: UiButtonVariant.Primary } && export is UiButton { Variant: UiButtonVariant.Secondary }, "empty door state styles rename as primary and export as secondary until a prepared result exists");
 
         navMaterial.PerformClick();
         Application.DoEvents();
@@ -387,14 +398,14 @@ internal static partial class Program
         materialInput.Text = "{\"a\":[\"基材\",\"甲_乙\",\"\"]}";
         Application.DoEvents();
         AssertTrue(ReferenceEquals(main.AcceptButton, process), "Enter activates the material primary action when input is valid");
-        AssertEqual("当前工作区", navMaterial.AccessibleDescription, "active material tab exposes selected state");
+        AssertEqual("当前标签页", navMaterial.AccessibleDescription, "active material tab exposes selected state");
 
         navDoor.PerformClick();
         Application.DoEvents();
         AssertTrue(main.IsDoorWorkspaceActive, "clicking door tab returns to default workspace");
         AssertTrue(main.DoorWorkspace.Visible && !main.MaterialWorkspace.Visible, "door workspace visibility follows nav click");
         AssertTrue(main.AcceptButton is null, "returning to no-file door page clears material default button");
-        AssertEqual("当前工作区", navDoor.AccessibleDescription, "active door tab exposes selected state");
+        AssertEqual("当前标签页", navDoor.AccessibleDescription, "active door tab exposes selected state");
         AssertTrue(select.Focused, "returning to an empty door page focuses file selection");
     }
 
@@ -430,6 +441,7 @@ internal static partial class Program
         AssertEqual(outputBefore, outputBox.Text, "door output box reflects default output before switching");
         AssertTrue(renameButton.Enabled && exportButton.Enabled, "prepared door has both rename and export enabled before switching");
         AssertTrue(ReferenceEquals(main.AcceptButton, exportButton), "prepared door exposes export as shell default before switching");
+        AssertTrue(exportButton is UiButton { Variant: UiButtonVariant.Primary } && renameButton is UiButton { Variant: UiButtonVariant.Secondary }, "prepared state has one primary action: export, not two competing primaries");
 
         TextBox materialInput = FindMaterialControl<TextBox>(material, "txtMaterialInput");
         materialInput.Text = "{\"a\":[\"基材\",\"甲_乙\",\"\"]}";
@@ -509,7 +521,7 @@ internal static partial class Program
             main.Close();
             Application.DoEvents();
             AssertTrue(main.Visible, "busy door FormClosing request is canceled");
-            AssertContains("完成当前操作后才能退出", doorStatus.Text, "busy door close attempt explains why it is blocked");
+            AssertContains("完成后才能退出", doorStatus.Text, "busy door close attempt explains why it is blocked");
         }
         finally
         {
@@ -553,7 +565,7 @@ internal static partial class Program
             main.Close();
             Application.DoEvents();
             AssertTrue(main.Visible, "real async door path cancels Close request");
-            AssertContains("完成当前操作后才能退出", doorStatus.Text, "real async door path explains why close is blocked");
+            AssertContains("完成后才能退出", doorStatus.Text, "real async door path explains why close is blocked");
         }
         finally
         {
