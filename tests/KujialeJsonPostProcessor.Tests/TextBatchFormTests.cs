@@ -335,11 +335,22 @@ internal static partial class Program
     private static void TestMainFormTopNavigationAndInitialState()
     {
         using var main = new MainForm();
+        Size designedMinimum = main.MinimumSize;
         main.Show();
         Application.DoEvents();
         AssertEqual("拆单JSON后处理", main.Text, "new product window title");
-        AssertTrue(main.MinimumSize.Width >= 900 && main.MinimumSize.Height >= 760,
-            $"minimum window is at least designed 900x760 at current DPI (actual {main.MinimumSize.Width}x{main.MinimumSize.Height}, device DPI {main.DeviceDpi}, screen {SystemInformation.PrimaryMonitorSize.Width}x{SystemInformation.PrimaryMonitorSize.Height})");
+        AssertEqual(new Size(900, 760), designedMinimum, "designed minimum window leaves room for the top nav plus both door path fields");
+        // Windows caps MinimumSize to the desktop working area (the 1024x768 GitHub runner reports 900x718 after Show).
+        // Check the intent at the actual minimum rather than assuming the desktop can honor 900x760 pixels.
+        main.Size = main.MinimumSize;
+        Application.DoEvents();
+        TextBox minimumInput = FindMaterialControl<TextBox>(main, "txtInputPath");
+        TextBox minimumOutput = FindMaterialControl<TextBox>(main, "txtOutputPath");
+        Rectangle visibleClient = main.ClientRectangle;
+        Rectangle inputBounds = main.RectangleToClient(minimumInput.RectangleToScreen(minimumInput.ClientRectangle));
+        Rectangle outputBounds = main.RectangleToClient(minimumOutput.RectangleToScreen(minimumOutput.ClientRectangle));
+        AssertTrue(inputBounds.Width > 0 && inputBounds.Height > 0 && visibleClient.Contains(inputBounds), $"minimum window keeps the door input path visible (bounds {inputBounds}, client {visibleClient})");
+        AssertTrue(outputBounds.Width > 0 && outputBounds.Height > 0 && visibleClient.Contains(outputBounds), $"minimum window keeps the door output path visible (bounds {outputBounds}, client {visibleClient})");
         AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆单JSON后处理"), "new product title is visible in the header");
         AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆"), "new brand monogram replaces old K mark");
         AssertTrue(!DescendantLabels(main).Any(l => l.Text.Contains("酷家乐JSON后处理", StringComparison.Ordinal)), "old product name is gone from UI labels");
