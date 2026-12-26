@@ -101,7 +101,9 @@ internal static partial class Program
             Test("Material text UI: success, input invalidation, invalid JSON and no-hit", TestMaterialTextUiSuccessInvalidateNoHit);
             Test("Material text UI: failure clears result; busy rejects reentry/close", TestMaterialTextUiFailureReentryAndClose);
             Test("Material text UI: explicit copy only and retry after copy failure", TestMaterialTextUiExplicitCopyAndFailure);
-            Test("Material text UI: main entry preserves original file-flow layout", TestMaterialTextMainEntryPreservesFileLayout);
+            Test("Main shell: top navigation, new brand and independent workspaces", TestMainFormTopNavigationAndInitialState);
+            Test("Main shell: switching preserves both workspace states", TestMainFormWorkspaceIsolationPreservesState);
+            Test("Main shell: busy door workspace blocks navigation and close", TestMainFormDoorBusyBlocksNavigationAndClose);
         }
         finally
         {
@@ -115,14 +117,14 @@ internal static partial class Program
             foreach (var f in _failures) Console.Error.WriteLine(f);
             return 1;
         }
-        if (!hasPrivateSample && (_passed != 35 || _skipped != 4))
+        if (!hasPrivateSample && (_passed != 37 || _skipped != 4))
         {
-            Console.Error.WriteLine("ERROR: public regression must execute exactly 35 passed and 4 skipped tests.");
+            Console.Error.WriteLine("ERROR: public regression must execute exactly 37 passed and 4 skipped tests.");
             return 1;
         }
-        if (hasPrivateSample && _passed + _skipped != 39)
+        if (hasPrivateSample && _passed + _skipped != 41)
         {
-            Console.Error.WriteLine("ERROR: private regression must execute exactly 39 tests.");
+            Console.Error.WriteLine("ERROR: private regression must execute exactly 41 tests.");
             return 1;
         }
         return 0;
@@ -1200,31 +1202,32 @@ internal static partial class Program
         string firstPath = WriteBytes(dir, "first.json", firstBytes);
         string secondPath = WriteBytes(dir, "second.json", secondBytes);
         string invalidPath = WriteBytes(dir, "invalid.txt", new byte[] { 1, 2, 3 });
-        var select = typeof(MainForm).GetMethod("SelectFile", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        var preparedField = typeof(MainForm).GetField("_prepared", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        var inputField = typeof(MainForm).GetField("_inputPath", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        var lastExportField = typeof(MainForm).GetField("_lastExportPath", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var select = typeof(DoorRenameWorkspace).GetMethod("SelectFile", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var preparedField = typeof(DoorRenameWorkspace).GetField("_prepared", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var inputField = typeof(DoorRenameWorkspace).GetField("_inputPath", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var lastExportField = typeof(DoorRenameWorkspace).GetField("_lastExportPath", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
 
         using (var form = new MainForm())
         {
-            select.Invoke(form, new object[] { firstPath });
+            DoorRenameWorkspace workspace = form.DoorWorkspace;
+            select.Invoke(workspace, new object[] { firstPath });
             var prepared = JsonPostProcessor.PrepareModification(firstPath);
-            preparedField.SetValue(form, prepared);
-            lastExportField.SetValue(form, "previous-export.json");
+            preparedField.SetValue(workspace, prepared);
+            lastExportField.SetValue(workspace, "previous-export.json");
 
-            select.Invoke(form, new object[] { invalidPath });
-            AssertEqual(firstPath, (string?)inputField.GetValue(form), "invalid extension preserves selected input");
-            AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(form)), "invalid extension preserves prepared result");
-            AssertEqual("previous-export.json", (string?)lastExportField.GetValue(form), "invalid extension preserves last export path");
+            select.Invoke(workspace, new object[] { invalidPath });
+            AssertEqual(firstPath, (string?)inputField.GetValue(workspace), "invalid extension preserves selected input");
+            AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(workspace)), "invalid extension preserves prepared result");
+            AssertEqual("previous-export.json", (string?)lastExportField.GetValue(workspace), "invalid extension preserves last export path");
 
-            select.Invoke(form, new object[] { Path.Combine(dir, "missing.json") });
-            AssertEqual(firstPath, (string?)inputField.GetValue(form), "missing candidate preserves selected input");
-            AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(form)), "missing candidate preserves prepared result");
+            select.Invoke(workspace, new object[] { Path.Combine(dir, "missing.json") });
+            AssertEqual(firstPath, (string?)inputField.GetValue(workspace), "missing candidate preserves selected input");
+            AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(workspace)), "missing candidate preserves prepared result");
 
-            select.Invoke(form, new object[] { secondPath });
-            AssertEqual(secondPath, (string?)inputField.GetValue(form), "valid new selection replaces input");
-            AssertEqual(null, preparedField.GetValue(form), "valid new selection clears old prepared result");
-            AssertEqual(null, lastExportField.GetValue(form), "valid new selection clears last export path");
+            select.Invoke(workspace, new object[] { secondPath });
+            AssertEqual(secondPath, (string?)inputField.GetValue(workspace), "valid new selection replaces input");
+            AssertEqual(null, preparedField.GetValue(workspace), "valid new selection clears old prepared result");
+            AssertEqual(null, lastExportField.GetValue(workspace), "valid new selection clears last export path");
         }
 
         using (var cleanupDialog = new ErrorDialog(new ProcessingException("清理临时文件", "failed",

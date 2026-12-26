@@ -4,14 +4,13 @@ using KujialeJsonPostProcessor.Core;
 
 namespace KujialeJsonPostProcessor.App;
 
-/// <summary>独立于文件门板流程的粘贴 JSON 文本材质修正窗口；结果只驻留内存。</summary>
-public sealed class TextBatchForm : Form
+/// <summary>与门板文件流程完全隔离的材质文本工作区：只收发内存文本，显式复制才碰剪贴板。</summary>
+public sealed class MaterialTextWorkspace : UserControl
 {
     private readonly TextBox _inputBox;
     private readonly TextBox _outputBox;
     private readonly Button _processButton;
     private readonly Button _copyButton;
-    private readonly Button _closeButton;
     private readonly Label _statusLabel;
     private readonly RoundedPanel _statusPanel;
     private readonly Func<string, MaterialTextProcessResult> _processor;
@@ -20,30 +19,22 @@ public sealed class TextBatchForm : Form
     private bool _busy;
     private int _inputVersion;
 
-    public TextBatchForm()
+    public MaterialTextWorkspace()
         : this(MaterialTextProcessor.Process, text => Clipboard.SetText(text, TextDataFormat.UnicodeText))
     {
     }
 
-    internal TextBatchForm(Func<string, MaterialTextProcessResult> processor, Action<string> copyText)
+    internal MaterialTextWorkspace(Func<string, MaterialTextProcessResult> processor, Action<string> copyText)
     {
         ArgumentNullException.ThrowIfNull(processor);
         ArgumentNullException.ThrowIfNull(copyText);
         _processor = processor;
         _copyText = copyText;
 
-        Text = "粘贴 JSON · 修正材质字段";
-        Icon = SystemIcons.Application;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
         Font = UiTheme.Ui();
         BackColor = UiTheme.Background;
-        StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(1100, 780);
-        MinimumSize = new Size(900, 620);
-        ShowInTaskbar = false;
-        MinimizeBox = false;
-        KeyPreview = true;
         DoubleBuffered = true;
 
         var root = new TableLayoutPanel
@@ -56,39 +47,26 @@ public sealed class TextBatchForm : Form
             BackColor = UiTheme.Background
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 88F));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 78F));
 
-        var header = new GradientPanel
+        var materialFlowHint = new Label
         {
             Dock = DockStyle.Fill,
-            GradientStart = UiTheme.Header,
-            GradientEnd = UiTheme.HeaderEnd,
-            Margin = Padding.Empty
+            AutoSize = false,
+            Text = "① 粘贴处理前的 JSON   →   ② 修正材质字段   →   ③ 显式复制结果",
+            Font = UiTheme.Ui(9f, FontStyle.Bold),
+            ForeColor = Color.FromArgb(34, 85, 104),
+            BackColor = UiTheme.BadgeBack,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Padding = new Padding(10, 0, 10, 0),
+            Margin = new Padding(24, 14, 24, 0),
+            AutoEllipsis = true,
+            UseMnemonic = false
         };
-        UiTheme.PaintHeaderArt(header, Color.FromArgb(52, 190, 190));
-        header.Controls.Add(new Label
-        {
-            AutoSize = true,
-            Text = "粘贴 JSON · 修正材质字段",
-            Font = UiTheme.Ui(20f, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = Color.Transparent,
-            Location = new Point(27, 12),
-            UseMnemonic = false
-        });
-        header.Controls.Add(new Label
-        {
-            AutoSize = true,
-            Text = "仅在内存中替换材质三元组 · 其余原文保持不变 · 不写文件",
-            Font = UiTheme.Ui(9.5f),
-            ForeColor = UiTheme.HeaderSubtle,
-            BackColor = Color.Transparent,
-            Location = new Point(30, 54),
-            UseMnemonic = false
-        });
-        root.Controls.Add(header, 0, 0);
+        UiTheme.RoundControl(materialFlowHint, 14);
+        root.Controls.Add(materialFlowHint, 0, 0);
 
         var body = new Panel
         {
@@ -215,7 +193,7 @@ public sealed class TextBatchForm : Form
         var footerLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 4,
+            ColumnCount = 3,
             RowCount = 1,
             Padding = new Padding(24, 15, 24, 15),
             BackColor = Color.Transparent,
@@ -224,7 +202,6 @@ public sealed class TextBatchForm : Form
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         _processButton = UiTheme.PrimaryButton("修正材质字段");
@@ -255,32 +232,31 @@ public sealed class TextBatchForm : Form
             UseMnemonic = false
         };
 
-        _closeButton = UiTheme.SecondaryButton("关闭");
-        _closeButton.Name = "btnCloseTextBatch";
-        _closeButton.AccessibleName = "关闭文本材质修正";
-        _closeButton.Width = 88;
-        _closeButton.Height = 44;
-        _closeButton.Margin = new Padding(10, 0, 0, 0);
-        _closeButton.Click += (_, _) => Close();
-
         footerLayout.Controls.Add(_processButton, 0, 0);
         footerLayout.Controls.Add(_copyButton, 1, 0);
         footerLayout.Controls.Add(footerNote, 2, 0);
-        footerLayout.Controls.Add(_closeButton, 3, 0);
         footer.Controls.Add(footerLayout);
         root.Controls.Add(footer, 0, 2);
 
         Controls.Add(root);
-        AcceptButton = _processButton;
-        CancelButton = _closeButton;
-        Shown += (_, _) => _inputBox.Focus();
-        FormClosing += HandleTextFormClosing;
         UpdateInteractiveState();
         SetStatus("请粘贴处理前的 JSON 文本，再点击“修正材质字段”。", UiTheme.Ink, UiTheme.InfoBg);
     }
 
     internal string? ResultText => _resultText;
     internal bool IsBusy => _busy;
+
+    internal event Action? StateChanged;
+
+    internal Button? DefaultButton => _processButton.Enabled ? _processButton : null;
+
+    internal void FocusInitial()
+    {
+        if (!IsDisposed) _inputBox.Focus();
+    }
+
+    internal void WarnBusyClose() =>
+        SetStatus("正在处理，完成当前操作后才能退出。", UiTheme.Warning, UiTheme.WarningBg);
 
     private static RoundedPanel MakeTextShell() => new()
     {
@@ -411,13 +387,6 @@ public sealed class TextBatchForm : Form
         }
     }
 
-    private void HandleTextFormClosing(object? sender, FormClosingEventArgs e)
-    {
-        if (!_busy) return;
-        e.Cancel = true;
-        SetStatus("正在处理，完成当前操作后才能关闭窗口。", UiTheme.Warning, UiTheme.WarningBg);
-    }
-
     private bool HasInputChangedSince(int version, string snapshot) =>
         version != _inputVersion || !string.Equals(snapshot, _inputBox.Text, StringComparison.Ordinal);
 
@@ -438,8 +407,8 @@ public sealed class TextBatchForm : Form
         _processButton.Enabled = processEnabled;
         UiTheme.SetPrimaryAvailable(_processButton, processEnabled);
         _copyButton.Enabled = copyEnabled;
-        _closeButton.Enabled = !_busy;
         _inputBox.Enabled = !_busy;
         _processButton.Text = _busy ? "正在处理…" : "修正材质字段";
+        StateChanged?.Invoke();
     }
 }

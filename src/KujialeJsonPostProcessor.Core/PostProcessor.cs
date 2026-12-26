@@ -637,7 +637,7 @@ public static class JsonPostProcessor
         string? directory = Path.GetDirectoryName(outputPath);
         if (string.IsNullOrEmpty(directory))
             throw new ProcessingException("写入临时文件", "无法确定输出目录。", filePath: outputPath);
-        string tempPath = Path.Combine(directory, ".酷家乐JSON后处理-" + Guid.NewGuid().ToString("N") + ".tmp");
+        string tempPath = Path.Combine(directory, ".拆单JSON后处理-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
             try

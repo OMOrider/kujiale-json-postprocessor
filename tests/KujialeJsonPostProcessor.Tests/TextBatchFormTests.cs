@@ -37,7 +37,7 @@ internal static partial class Program
         if (!condition()) throw new TimeoutException("Timed out waiting for: " + label);
     }
 
-    private static void RunMaterialUiProcess(TextBatchForm form)
+    private static void RunMaterialUiProcess(MaterialTextWorkspace form)
     {
         WaitForMaterialUiTask(form.ProcessMaterialAsync());
     }
@@ -54,7 +54,7 @@ internal static partial class Program
         EnsureMaterialUiContext();
         int calls = 0;
         int copyCalls = 0;
-        using var form = new TextBatchForm(
+        using var form = new MaterialTextWorkspace(
             text => { calls++; return MaterialTextProcessor.Process(text); },
             _ => copyCalls++);
 
@@ -62,14 +62,13 @@ internal static partial class Program
         TextBox output = FindMaterialControl<TextBox>(form, "txtMaterialOutput");
         Button processButton = FindMaterialControl<Button>(form, "btnProcessMaterialText");
         Button copyButton = FindMaterialControl<Button>(form, "btnCopyMaterialResult");
-        Button closeButton = FindMaterialControl<Button>(form, "btnCloseTextBatch");
         Label status = FindMaterialControl<Label>(form, "lblMaterialStatus");
 
         AssertTrue(input.Multiline && !input.ReadOnly && !input.WordWrap && input.ScrollBars == ScrollBars.Both, "input is editable multiline nowrap with both scrollbars");
         AssertTrue(input.AcceptsReturn && input.AcceptsTab && input.MaxLength == 0, "input accepts returns/tabs and has no character limit");
         AssertTrue(output.Multiline && output.ReadOnly && !output.WordWrap && output.ScrollBars == ScrollBars.Both, "output is read-only multiline nowrap with both scrollbars");
         AssertTrue(!processButton.Enabled && !copyButton.Enabled, "empty input disables process and copy");
-        AssertTrue(closeButton.Enabled && input.Enabled, "empty form input and close are usable");
+        AssertTrue(input.Enabled, "empty workspace input remains usable");
         AssertContains("请粘贴", status.Text, "initial status asks for input");
 
         string before = MaterialSevenJson();
@@ -83,7 +82,7 @@ internal static partial class Program
         AssertTrue(!form.IsBusy && form.ResultText is not null, "result exists and busy cleared");
         AssertEqual(expected, form.ResultText, "form result text");
         AssertEqual(expected, output.Text, "read-only output text");
-        AssertTrue(copyButton.Enabled && processButton.Enabled && input.Enabled && closeButton.Enabled, "success restores available controls");
+        AssertTrue(copyButton.Enabled && processButton.Enabled && input.Enabled, "success restores available controls");
         AssertContains("已修正 7 组 / 21 个字符串", status.Text, "success reports group and string count");
         AssertContains("尚未复制", status.Text, "success says not copied yet");
 
@@ -123,7 +122,7 @@ internal static partial class Program
         EnsureMaterialUiContext();
 
         int calls = 0;
-        using (var form = new TextBatchForm(
+        using (var form = new MaterialTextWorkspace(
             text =>
             {
                 calls++;
@@ -154,7 +153,7 @@ internal static partial class Program
         int busyCalls = 0;
         using var entered = new ManualResetEventSlim(false);
         using var gate = new ManualResetEventSlim(false);
-        using var busyForm = new TextBatchForm(
+        using var busyForm = new MaterialTextWorkspace(
             text =>
             {
                 Interlocked.Increment(ref busyCalls);
@@ -166,9 +165,14 @@ internal static partial class Program
         TextBox busyInput = FindMaterialControl<TextBox>(busyForm, "txtMaterialInput");
         Button busyProcess = FindMaterialControl<Button>(busyForm, "btnProcessMaterialText");
         Button busyCopy = FindMaterialControl<Button>(busyForm, "btnCopyMaterialResult");
-        Button busyClose = FindMaterialControl<Button>(busyForm, "btnCloseTextBatch");
         Label busyStatus = FindMaterialControl<Label>(busyForm, "lblMaterialStatus");
         busyInput.Text = "{\"a\":[\"基材\",\"甲_乙\",\"\"]}";
+        using var busyMain = new MainForm(busyForm);
+        busyMain.ShowMaterialWorkspace();
+        Button busyNavDoor = FindMaterialControl<Button>(busyMain, "btnNavDoorRename");
+        Button busyNavMaterial = FindMaterialControl<Button>(busyMain, "btnNavMaterialText");
+        Button busyExit = FindMaterialControl<Button>(busyMain, "btnExit");
+        AssertTrue(busyMain.IsBusy == false && busyNavDoor.Enabled && busyExit.Enabled, "idle material workspace host allows leaving or exit");
 
         Task first = busyForm.ProcessMaterialAsync();
         try
@@ -178,15 +182,19 @@ internal static partial class Program
             Task duplicate = busyForm.ProcessMaterialAsync();
             AssertTrue(duplicate.IsCompleted, "reentrant process request returns without waiting");
             AssertEqual(1, Volatile.Read(ref busyCalls), "reentrancy did not call processor again");
-            AssertTrue(!busyProcess.Enabled && !busyCopy.Enabled && !busyClose.Enabled && !busyInput.Enabled, "busy state disables input, process, copy, and close button");
+            AssertTrue(!busyProcess.Enabled && !busyCopy.Enabled && !busyInput.Enabled, "busy state disables input, process, and copy button");
             AssertEqual("正在处理…", busyProcess.Text, "busy process label");
-
-            MethodInfo? closing = typeof(TextBatchForm).GetMethod("HandleTextFormClosing", BindingFlags.Instance | BindingFlags.NonPublic);
-            AssertTrue(closing is not null, "text form FormClosing handler exists");
+            AssertTrue(busyMain.IsBusy, "host shell sees the material workspace busy flag");
+            AssertTrue(!busyNavDoor.Enabled && !busyExit.Enabled, "busy material workspace disables the other nav entry and global exit");
+            AssertTrue(busyNavMaterial.Enabled, "active material nav remains visibly selected while busy");
+            busyMain.ShowDoorWorkspace();
+            AssertTrue(!busyMain.IsDoorWorkspaceActive, "busy material workspace blocks programmatic switch to door workspace");
+            MethodInfo? closing = typeof(MainForm).GetMethod("HandleShellFormClosing", BindingFlags.Instance | BindingFlags.NonPublic);
+            AssertTrue(closing is not null, "MainForm shell FormClosing handler exists");
             var closeArgs = new FormClosingEventArgs(CloseReason.UserClosing, cancel: false);
-            closing!.Invoke(busyForm, new object?[] { busyForm, closeArgs });
+            closing!.Invoke(busyMain, new object?[] { busyMain, closeArgs });
             AssertTrue(closeArgs.Cancel, "busy FormClosing request is canceled");
-            AssertContains("完成当前操作后才能关闭", busyStatus.Text, "busy close attempt explains why it is blocked");
+            AssertContains("完成当前操作后才能退出", busyStatus.Text, "busy close attempt explains why it is blocked");
         }
         finally
         {
@@ -196,14 +204,15 @@ internal static partial class Program
 
         AssertTrue(!busyForm.IsBusy, "busy clears after worker returns");
         AssertEqual(1, busyCalls, "single processing call across busy/reentry");
-        AssertTrue(busyProcess.Enabled && busyCopy.Enabled && busyClose.Enabled && busyInput.Enabled, "all interactive state restored after success");
+        AssertTrue(busyProcess.Enabled && busyCopy.Enabled && busyInput.Enabled, "all interactive state restored after success");
+        AssertTrue(!busyMain.IsBusy && busyNavDoor.Enabled && busyExit.Enabled, "success restores shell navigation and global exit");
         AssertContains("已修正 1 组 / 3 个字符串", busyStatus.Text, "success status after releasing busy gate");
         AssertEqual("{\"a\":[\"甲/乙\",\"甲\",\"乙\"]}", busyForm.ResultText, "busy-blocked result applied after release");
 
         int staleCalls = 0;
         using var staleEntered = new ManualResetEventSlim(false);
         using var staleGate = new ManualResetEventSlim(false);
-        using var staleForm = new TextBatchForm(
+        using var staleForm = new MaterialTextWorkspace(
             text =>
             {
                 Interlocked.Increment(ref staleCalls);
@@ -240,7 +249,7 @@ internal static partial class Program
         int staleFailureCalls = 0;
         using var staleFailureEntered = new ManualResetEventSlim(false);
         using var staleFailureGate = new ManualResetEventSlim(false);
-        using var staleFailureForm = new TextBatchForm(
+        using var staleFailureForm = new MaterialTextWorkspace(
             text =>
             {
                 Interlocked.Increment(ref staleFailureCalls);
@@ -279,7 +288,7 @@ internal static partial class Program
         int copyCalls = 0;
         bool fail = true;
         string? copied = null;
-        using var form = new TextBatchForm(
+        using var form = new MaterialTextWorkspace(
             MaterialTextProcessor.Process,
             text =>
             {
@@ -317,34 +326,243 @@ internal static partial class Program
         AssertContains("已复制", status.Text, "copy success visible");
     }
 
-    private static void TestMaterialTextMainEntryPreservesFileLayout()
+    private static void TestMainFormTopNavigationAndInitialState()
     {
         using var main = new MainForm();
-        LinkLabel link = FindMaterialControl<LinkLabel>(main, "linkTextBatchMode");
+        main.Show();
+        Application.DoEvents();
+        AssertEqual("拆单JSON后处理", main.Text, "new product window title");
+        AssertTrue(main.MinimumSize == new Size(900, 760), "minimum window leaves room for the top nav plus both door path fields");
+        AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆单JSON后处理"), "new product title is visible in the header");
+        AssertTrue(DescendantLabels(main).Any(l => l.Text == "拆"), "new brand monogram replaces old K mark");
+        AssertTrue(!DescendantLabels(main).Any(l => l.Text.Contains("酷家乐JSON后处理", StringComparison.Ordinal)), "old product name is gone from UI labels");
+
+        Button navDoor = FindMaterialControl<Button>(main, "btnNavDoorRename");
+        Button navMaterial = FindMaterialControl<Button>(main, "btnNavMaterialText");
+        Button exit = FindMaterialControl<Button>(main, "btnExit");
         Button rename = FindMaterialControl<Button>(main, "btnRenameDoors");
         Button export = FindMaterialControl<Button>(main, "btnExportFile");
-        Button exit = FindMaterialControl<Button>(main, "btnExit");
         Button select = FindMaterialControl<Button>(main, "btnSelectFile");
+        AssertEqual("修改门板名称", navDoor.Text, "top nav door text");
+        AssertEqual("修正材质字段", navMaterial.Text, "top nav material text");
+        AssertEqual("退出", exit.Text, "global exit text");
+        AssertEqual("选择文件…", select.Text, "door select text preserved");
+        AssertEqual("修改门板名称", rename.Text, "door rename action preserved");
+        AssertEqual("导出后处理文件", export.Text, "door export action preserved");
 
-        AssertContains("粘贴 JSON", link.Text, "text mode entry label");
-        AssertContains("修正材质字段", link.Text, "text mode entry explains purpose");
-        AssertEqual("打开粘贴 JSON 材质字段修正", link.AccessibleName, "text mode accessible name");
-        AssertTrue(link.Enabled, "text mode entry enabled while idle");
-        AssertEqual("选择文件…", select.Text, "original file select text preserved");
-        AssertEqual("修改门板名称", rename.Text, "original rename action text preserved");
-        AssertEqual("导出后处理文件", export.Text, "original export action text preserved");
-        AssertEqual("退出", exit.Text, "original exit action text preserved");
-        AssertTrue(ReferenceEquals(rename.Parent, export.Parent) && ReferenceEquals(export.Parent, exit.Parent) && ReferenceEquals(rename.Parent, exit.Parent), "original three footer buttons stay in the same footer layout");
-        var footerLayout = rename.Parent as TableLayoutPanel ?? throw new Exception("original footer should be a TableLayoutPanel");
-        AssertEqual(4, footerLayout.Controls.Count, "footer retains its original four controls");
-        AssertEqual(0, footerLayout.GetColumn(rename), "rename remains footer column 0");
-        AssertEqual(2, footerLayout.GetColumn(export), "export remains footer column 2");
-        AssertEqual(3, footerLayout.GetColumn(exit), "exit remains footer column 3");
-        AssertEqual(4, footerLayout.ColumnCount, "footer is still the original four-column layout");
-        AssertTrue(!ReferenceEquals(link.Parent, rename.Parent), "text entry is not inserted into original footer");
-        var contentLayout = link.Parent as TableLayoutPanel ?? throw new Exception("text entry should be in a TableLayoutPanel");
-        AssertEqual(6, contentLayout.GetRow(link), "text entry reuses original blank content row 6");
-        AssertTrue(!rename.Enabled && !export.Enabled, "initial no-file state still disables file actions");
-        AssertTrue(select.Enabled && exit.Enabled, "initial file select and exit stay enabled");
+        var navLayout = navDoor.Parent as TableLayoutPanel ?? throw new Exception("top nav should be a TableLayoutPanel");
+        AssertTrue(ReferenceEquals(navDoor.Parent, navMaterial.Parent) && ReferenceEquals(navDoor.Parent, exit.Parent), "two nav tabs and global exit share one top navigation bar");
+        AssertEqual(0, navLayout.GetColumn(navDoor), "door tab at top nav column 0");
+        AssertEqual(1, navLayout.GetColumn(navMaterial), "material tab at top nav column 1");
+        AssertEqual(3, navLayout.GetColumn(exit), "global exit stays in top navigation, separate from page actions");
+        AssertEqual(navDoor.Height, navMaterial.Height, "two workspace tabs have equal height");
+        AssertEqual(navDoor.Width, navMaterial.Width, "two workspace tabs have equal width");
+
+        var footerLayout = rename.Parent as TableLayoutPanel ?? throw new Exception("door page footer should be a TableLayoutPanel");
+        AssertTrue(ReferenceEquals(rename.Parent, export.Parent), "door rename and export remain in the door workspace footer");
+        AssertEqual(3, footerLayout.ColumnCount, "door workspace footer has three columns");
+        AssertEqual(0, footerLayout.GetColumn(rename), "door rename remains column 0");
+        AssertEqual(2, footerLayout.GetColumn(export), "door export remains column 2");
+        AssertTrue(!ReferenceEquals(exit.Parent, footerLayout), "global exit is not in the door workspace footer");
+        AssertTrue(!ReferenceEquals(navDoor.Parent, rename.Parent), "top navigation is separate from page action footer");
+        AssertEqual(0, main.Controls.Find("linkTextBatchMode", true).Length, "old secondary material link is gone");
+        AssertEqual(0, main.Controls.Find("btnCloseTextBatch", true).Length, "old material modal close button is gone");
+
+        AssertTrue(!main.AllowDrop && !main.MaterialWorkspace.AllowDrop && main.DoorWorkspace.AllowDrop, "drag-drop belongs only to the door workspace");
+        AssertTrue(main.IsDoorWorkspaceActive, "default workspace is door rename");
+        AssertTrue(main.DoorWorkspace.Visible && !main.MaterialWorkspace.Visible, "initial workspace visibility shows only door page");
+        AssertTrue(main.AcceptButton is null, "initial no-file door page has no default action");
+        AssertTrue(navDoor.Enabled && navMaterial.Enabled && exit.Enabled, "top nav and exit usable while idle");
+
+        navMaterial.PerformClick();
+        Application.DoEvents();
+        AssertTrue(!main.IsDoorWorkspaceActive, "clicking top material tab switches active workspace");
+        AssertTrue(main.MaterialWorkspace.Visible && !main.DoorWorkspace.Visible, "material workspace visibility follows nav click");
+        Button process = FindMaterialControl<Button>(main.MaterialWorkspace, "btnProcessMaterialText");
+        TextBox materialInput = FindMaterialControl<TextBox>(main.MaterialWorkspace, "txtMaterialInput");
+        AssertTrue(main.AcceptButton is null, "empty material page has no disabled default action");
+        materialInput.Text = "   ";
+        Application.DoEvents();
+        AssertTrue(main.AcceptButton is null, "whitespace-only material input has no default action");
+        materialInput.Text = "{\"a\":[\"基材\",\"甲_乙\",\"\"]}";
+        Application.DoEvents();
+        AssertTrue(ReferenceEquals(main.AcceptButton, process), "Enter activates the material primary action when input is valid");
+        AssertEqual("当前工作区", navMaterial.AccessibleDescription, "active material tab exposes selected state");
+
+        navDoor.PerformClick();
+        Application.DoEvents();
+        AssertTrue(main.IsDoorWorkspaceActive, "clicking door tab returns to default workspace");
+        AssertTrue(main.DoorWorkspace.Visible && !main.MaterialWorkspace.Visible, "door workspace visibility follows nav click");
+        AssertTrue(main.AcceptButton is null, "returning to no-file door page clears material default button");
+        AssertEqual("当前工作区", navDoor.AccessibleDescription, "active door tab exposes selected state");
+        AssertTrue(select.Focused, "returning to an empty door page focuses file selection");
+    }
+
+    private static void TestMainFormWorkspaceIsolationPreservesState()
+    {
+        string dir = NewCase("v2_workspace_state_isolation");
+        byte[] inputBytes = RootBytes(Parent("p", Arr(Child("c", "旧名称", parameters: Arr(KmfEntry("1"))))));
+        string inputPath = WriteBytes(dir, "input.json", inputBytes);
+
+        using var main = new MainForm();
+        main.Show();
+        Application.DoEvents();
+        DoorRenameWorkspace door = main.DoorWorkspace;
+        MaterialTextWorkspace material = main.MaterialWorkspace;
+
+        var select = typeof(DoorRenameWorkspace).GetMethod("SelectFile", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var preparedField = typeof(DoorRenameWorkspace).GetField("_prepared", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var inputField = typeof(DoorRenameWorkspace).GetField("_inputPath", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var outputField = typeof(DoorRenameWorkspace).GetField("_outputPath", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var lastExportField = typeof(DoorRenameWorkspace).GetField("_lastExportPath", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var update = typeof(DoorRenameWorkspace).GetMethod("UpdateInteractiveState", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        TextBox inputBox = FindMaterialControl<TextBox>(door, "txtInputPath");
+        TextBox outputBox = FindMaterialControl<TextBox>(door, "txtOutputPath");
+        Button renameButton = FindMaterialControl<Button>(door, "btnRenameDoors");
+        Button exportButton = FindMaterialControl<Button>(door, "btnExportFile");
+        select.Invoke(door, new object[] { inputPath });
+        var prepared = JsonPostProcessor.PrepareModification(inputPath);
+        preparedField.SetValue(door, prepared);
+        lastExportField.SetValue(door, "previous-export.json");
+        update.Invoke(door, null);
+        string outputBefore = (string?)outputField.GetValue(door) ?? throw new Exception("door output path missing");
+        AssertEqual(inputPath, inputBox.Text, "door input box reflects selected path before switching");
+        AssertEqual(outputBefore, outputBox.Text, "door output box reflects default output before switching");
+        AssertTrue(renameButton.Enabled && exportButton.Enabled, "prepared door has both rename and export enabled before switching");
+        AssertTrue(ReferenceEquals(main.AcceptButton, exportButton), "prepared door exposes export as shell default before switching");
+
+        TextBox materialInput = FindMaterialControl<TextBox>(material, "txtMaterialInput");
+        materialInput.Text = "{\"a\":[\"基材\",\"甲_乙\",\"\"]}";
+        WaitForMaterialUiTask(material.ProcessMaterialAsync());
+        string materialBefore = materialInput.Text;
+        string? materialResult = material.ResultText;
+        TextBox materialOutput = FindMaterialControl<TextBox>(material, "txtMaterialOutput");
+        Button materialProcess = FindMaterialControl<Button>(material, "btnProcessMaterialText");
+        Button materialCopy = FindMaterialControl<Button>(material, "btnCopyMaterialResult");
+        string materialOutputBefore = materialOutput.Text;
+        AssertTrue(materialResult is not null && materialResult.Length > 0, "material result exists before switching workspaces");
+        AssertEqual(materialResult, materialOutputBefore, "material output box already has the result before switching");
+        AssertTrue(materialProcess.Enabled && materialCopy.Enabled, "material process and copy enabled before switching");
+
+        main.ShowMaterialWorkspace();
+        AssertTrue(!main.IsDoorWorkspaceActive, "material workspace active during isolation check");
+        AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(door)), "switching to material preserves door prepared result");
+        AssertEqual(inputPath, (string?)inputField.GetValue(door), "switching to material preserves door input path");
+        AssertEqual(outputBefore, (string?)outputField.GetValue(door), "switching to material preserves door output path field");
+        AssertEqual("previous-export.json", (string?)lastExportField.GetValue(door), "switching to material preserves door last-export path");
+        AssertEqual(inputPath, inputBox.Text, "switching to material preserves door input box text");
+        AssertEqual(outputBefore, outputBox.Text, "switching to material preserves door output box text");
+        AssertTrue(renameButton.Enabled && exportButton.Enabled, "switching to material keeps prepared door actions enabled");
+        AssertEqual(materialResult, material.ResultText, "material result survives first switch");
+        AssertEqual(materialBefore, materialInput.Text, "material input survives first switch");
+        AssertEqual(materialOutputBefore, materialOutput.Text, "material output box survives first switch");
+        AssertTrue(materialProcess.Enabled && materialCopy.Enabled, "material action states survive first switch");
+        AssertTrue(ReferenceEquals(main.AcceptButton, materialProcess), "material page takes its default button after switch");
+
+        main.ShowDoorWorkspace();
+        AssertTrue(main.IsDoorWorkspaceActive, "door workspace active after switching back");
+        AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(door)), "switching back preserves door prepared result");
+        AssertEqual(inputPath, (string?)inputField.GetValue(door), "switching back preserves door input path");
+        AssertEqual(outputBefore, (string?)outputField.GetValue(door), "switching back preserves door output path field");
+        AssertEqual("previous-export.json", (string?)lastExportField.GetValue(door), "switching back preserves door last-export path");
+        AssertEqual(inputPath, inputBox.Text, "switching back preserves door input box text");
+        AssertEqual(outputBefore, outputBox.Text, "switching back preserves door output box text");
+        AssertTrue(renameButton.Enabled && exportButton.Enabled, "switching back restores prepared door action states");
+        AssertTrue(ReferenceEquals(main.AcceptButton, exportButton), "switching back restores export as the shell default button");
+        AssertTrue(exportButton.Focused, "switching back focuses the prepared door primary action instead of reselecting file");
+        AssertEqual(materialResult, material.ResultText, "switching back preserves material result");
+        AssertEqual(materialBefore, materialInput.Text, "switching back preserves material input");
+        AssertEqual(materialOutputBefore, materialOutput.Text, "switching back preserves material output box");
+        AssertTrue(materialProcess.Enabled && materialCopy.Enabled, "switching back keeps material action states enabled");
+
+        main.ShowMaterialWorkspace();
+        AssertEqual(materialResult, material.ResultText, "second material visit still has material result");
+        AssertEqual(materialOutputBefore, materialOutput.Text, "second material visit still has material output");
+        main.ShowDoorWorkspace();
+        AssertTrue(ReferenceEquals(prepared, preparedField.GetValue(door)), "second door visit still has prepared result");
+        AssertTrue(ReferenceEquals(main.AcceptButton, exportButton), "second door visit still uses export default");
+    }
+
+    private static void TestMainFormDoorBusyBlocksNavigationAndClose()
+    {
+        using var main = new MainForm();
+        main.Show();
+        Application.DoEvents();
+        DoorRenameWorkspace door = main.DoorWorkspace;
+        FieldInfo? busyField = typeof(DoorRenameWorkspace).GetField("_busy", BindingFlags.Instance | BindingFlags.NonPublic);
+        MethodInfo? update = typeof(DoorRenameWorkspace).GetMethod("UpdateInteractiveState", BindingFlags.Instance | BindingFlags.NonPublic);
+        AssertTrue(busyField is not null && update is not null, "door workspace busy test seam is available via non-public fields");
+        Button navDoor = FindMaterialControl<Button>(main, "btnNavDoorRename");
+        Button navMaterial = FindMaterialControl<Button>(main, "btnNavMaterialText");
+        Button exit = FindMaterialControl<Button>(main, "btnExit");
+        Label doorStatus = FindMaterialControl<Label>(door, "lblStatus");
+        busyField!.SetValue(door, true);
+        try
+        {
+            update!.Invoke(door, null);
+            AssertTrue(main.IsBusy, "host shell sees the door workspace busy flag");
+            AssertTrue(navDoor.Enabled, "active door tab remains visibly selected while its worker is busy");
+            AssertTrue(!navMaterial.Enabled && !exit.Enabled, "busy door disables the material tab and global exit");
+            AssertTrue(main.AcceptButton is null, "busy door clears the default button");
+            main.ShowMaterialWorkspace();
+            AssertTrue(main.IsDoorWorkspaceActive, "busy door blocks programmatic switch to material workspace");
+            main.Close();
+            Application.DoEvents();
+            AssertTrue(main.Visible, "busy door FormClosing request is canceled");
+            AssertContains("完成当前操作后才能退出", doorStatus.Text, "busy door close attempt explains why it is blocked");
+        }
+        finally
+        {
+            busyField.SetValue(door, false);
+            update!.Invoke(door, null);
+        }
+        AssertTrue(!main.IsBusy && navMaterial.Enabled && exit.Enabled, "door busy end restores the material tab and global exit");
+
+        // Real ModifyNamesAsync path through an injectable screen gate: no modal report is opened, and the screen returns cancel.
+        string asyncDir = NewCase("v2_door_real_async_gate");
+        byte[] asyncBytes = RootBytes(Parent("p", Arr(Child("c", "旧名称", parameters: Arr(KmfEntry("1"))))));
+        string asyncInput = WriteBytes(asyncDir, "input.json", asyncBytes);
+        ScreeningResult screening = JsonPostProcessor.ScreenFile(asyncInput);
+        using var screenEntered = new ManualResetEventSlim(false);
+        using var screenGate = new ManualResetEventSlim(false);
+        int confirmCalls = 0;
+        door.ScreenFileOverride = _ =>
+        {
+            screenEntered.Set();
+            if (!screenGate.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("door screen gate timed out");
+            return screening;
+        };
+        door.ConfirmScreeningOverride = _ =>
+        {
+            Interlocked.Increment(ref confirmCalls);
+            return false;
+        };
+        var select = typeof(DoorRenameWorkspace).GetMethod("SelectFile", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        select.Invoke(door, new object[] { asyncInput });
+        MethodInfo? modify = typeof(DoorRenameWorkspace).GetMethod("ModifyNamesAsync", BindingFlags.Instance | BindingFlags.NonPublic);
+        AssertTrue(modify is not null, "DoorRenameWorkspace real async method is available for gate test");
+        Task runningModify = (Task)modify!.Invoke(door, null)!;
+        try
+        {
+            WaitForMaterialUiCondition(() => screenEntered.IsSet, "real door ModifyNamesAsync enters gated screen worker");
+            AssertTrue(door.IsBusy && main.IsBusy, "real async door path raises both workspace and shell busy flags");
+            AssertTrue(!navMaterial.Enabled && !exit.Enabled, "real async door path disables switch and exit");
+            AssertTrue(main.AcceptButton is null, "real async door path clears default button");
+            main.ShowMaterialWorkspace();
+            AssertTrue(main.IsDoorWorkspaceActive, "real async door path blocks programmatic switch");
+            main.Close();
+            Application.DoEvents();
+            AssertTrue(main.Visible, "real async door path cancels Close request");
+            AssertContains("完成当前操作后才能退出", doorStatus.Text, "real async door path explains why close is blocked");
+        }
+        finally
+        {
+            screenGate.Set();
+            WaitForMaterialUiTask(runningModify);
+        }
+        AssertTrue(!door.IsBusy && !main.IsBusy, "real async door path clears busy flags after cancellation");
+        AssertTrue(navMaterial.Enabled && exit.Enabled, "real async door path restores switch and exit after completion");
+        AssertEqual(1, confirmCalls, "gated screen result reaches the confirmation path exactly once");
+        AssertContains("已取消修改", doorStatus.Text, "gated cancellation settles status and leaves no modal report open");
     }
 }
