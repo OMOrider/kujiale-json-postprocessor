@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="372" viewBox="0 0 1200 372" role="img" aria-labelledby="flow-title flow-desc">
-  <title id="flow-title">处理流程与写盘边界</title>
-  <desc id="flow-desc">五步流程：选择 JSON → 修改门板名称 → 确认修改 → 退出报告 → 导出后处理文件。前四步不写入磁盘，第五步导出是唯一写盘步骤，并且可以重复导出。</desc>
+  <title id="flow-title">修改门板名称（文件工作区） — 处理流程与写盘边界</title>
+  <desc id="flow-desc">修改门板名称文件工作区（顶部双工作区之一）的五步流程：选择 JSON → 修改门板名称 → 确认修改 → 退出报告 → 导出后处理文件。前四步不写入磁盘，第五步导出是唯一写盘步骤，并且可以重复导出。另一个工作区修正材质字段不读写文件，只有点击复制结果才写剪贴板。</desc>
   <rect width="1200" height="372" rx="28" fill="#F1F6FA" stroke="#D4E2EC" stroke-width="1.5"/>
   <text x="56" y="42" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.6" fill="#0C7A6A">PROCESS  /  WRITE BOUNDARY</text>
-  <text x="56" y="83" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="33" font-weight="800" fill="#172A3B">写盘，只发生在最后一步。</text>
+  <text x="56" y="83" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="33" font-weight="800" fill="#172A3B">文件工作区 · 写盘只发生在最后一步。</text>
     <g id="step-01">
       <rect x="56" y="108" width="204" height="186" rx="16" fill="#FFFFFF" stroke="#C9DCE8" stroke-width="1.5"/>
       <text x="74" y="137" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="700" letter-spacing="1.5" fill="#0C7A6A">01</text>

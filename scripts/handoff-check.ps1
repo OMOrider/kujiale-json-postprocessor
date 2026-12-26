@@ -25,7 +25,7 @@ function Write-Warn([string]$Message) { Write-Host "[WARN] $Message"; $script:wa
 function Write-Info([string]$Message) { Write-Host "[INFO] $Message" }
 function Write-Section([string]$Message) { Write-Host ''; Write-Host "== $Message ==" }
 
-Write-Host 'Handoff readiness check for 酷家乐JSON后处理'
+Write-Host 'Handoff readiness check for 拆单JSON后处理'
 Write-Info "repo: $repo"
 
 Write-Section 'Baseline'

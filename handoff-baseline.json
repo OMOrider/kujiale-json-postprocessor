@@ -1,38 +1,38 @@
 {
   "schemaVersion": 1,
   "preparedOn": "2026-12-26",
-  "product": "酷家乐JSON后处理",
-  "version": "1.6.0",
-  "verifiedCodeCommit": "03c956f38373bf526c508e5589a8a41b85492d43",
+  "product": "拆单JSON后处理",
+  "version": "2.0.0",
+  "verifiedCodeCommit": "89b658080e279ad1d9c2a4aff95cec7b5f027fda",
   "release": {
-    "relativePath": "release/酷家乐JSON后处理.exe",
-    "bytes": 66385194,
-    "sha256": "37c2c9e6389bc5d7f05c5c0d7c8b7d27091554c0b275b8fc3398159841d94011",
-    "fileVersion": "1.6.0.0",
-    "productVersion": "1.6.0",
+    "relativePath": "release/拆单JSON后处理.exe",
+    "bytes": 66387276,
+    "sha256": "93a3ba076237017930da4b51547424487c304c9e7734b04fe17ea5740e52ea34",
+    "fileVersion": "2.0.0.0",
+    "productVersion": "2.0.0",
     "ignoredByGit": true
   },
   "tests": {
     "publicSuite": {
-      "passed": 35,
+      "passed": 37,
       "failed": 0,
       "skipped": 4,
       "mode": "no arguments; synthetic only"
     },
     "privateFullSuite": {
-      "passed": 39,
+      "passed": 41,
       "failed": 0,
       "skipped": 0,
       "mode": "two path arguments: legacy real sample + archived v1.0 reference"
     }
   },
   "readmeVisuals": {
-    "updatedOn": "2026-12-19",
+    "updatedOn": "2026-12-26",
     "format": "static deterministic SVG",
     "hero": "assets/readme/hero.svg",
     "workflow": "assets/readme/workflow.svg",
-    "previewVerified": "900px desktop light/dark and 360px narrow preview, GitHub GFM rendering, README image/SVG audit",
-    "runtimeImpact": "documentation and presentation only; v1.5.0 code, release and test baselines unchanged"
+    "previewVerified": "v2.0.0 textual refresh checked as valid SVG locally; no remote GitHub/narrow preview re-run",
+    "runtimeImpact": "v2.0.0 documentation and presentation text refresh with code release; not a separate documentation-only release"
   },
   "privateBaselines": {
     "v15NewFormat": {
@@ -82,7 +82,11 @@
     "v1.5.1 published exe interactive launch was blocked by a Windows SmartScreen scan; no main window or extracted bundle was observed",
     "v1.6.0 real window screenshot and system clipboard smoke were not completed: desktop automation access approval timed out; no GUI was started",
     "v1.6.0 old KMFX private full regression was not rerun because private fixtures were not supplied (39 logic registrations; only 35/0/4 public was run)",
-    "v1.6.0 source build, public tests, sample verification and publish were run from the workspace mirror because the repo directory ACL denies obj writes; ACL was not changed"
+    "v1.6.0 source build, public tests, sample verification and publish were run from the workspace mirror because the repo directory ACL denies obj writes; ACL was not changed",
+    "v2.0.0 old KMFX private full regression was not rerun because private fixtures were not supplied (41 logic registrations; only 37/0/4 public and the 7/21 material sample replay were run)",
+    "v2.0.0 release exe real-manual click-through and real system-clipboard end-to-end smoke were not done; a real release exe window-start/title/respond/clean-close smoke passed, and the source-build Application.Run preview with synthetic input was rendered off-repo via DrawToBitmap",
+    "v2.0.0 build, tests, sample replay and publish ran from the workspace mirror because the repo directory ACL denies obj writes; ACL was not changed",
+    "v2.0.0 README hero/workflow text was XML-validated locally but not re-previewed on GitHub at desktop light/dark and 360px narrow widths"
   ],
   "requiredFiles": [
     ".github/workflows/build-and-test.yml",
@@ -122,11 +126,13 @@
     "scripts/verify-material-sample.ps1",
     "docs/10_v1.6_粘贴JSON材质字段修正.md",
     "src/KujialeJsonPostProcessor.Core/MaterialTextProcessor.cs",
-    "src/KujialeJsonPostProcessor.App/TextBatchForm.cs",
     "src/KujialeJsonPostProcessor.App/AssemblyInfo.cs",
     "tests/KujialeJsonPostProcessor.Tests/MaterialTextTests.cs",
     "tests/KujialeJsonPostProcessor.Tests/TextBatchFormTests.cs",
-    "tests/KujialeJsonPostProcessor.Tests/MaterialSampleVerification.cs"
+    "tests/KujialeJsonPostProcessor.Tests/MaterialSampleVerification.cs",
+    "src/KujialeJsonPostProcessor.App/DoorRenameWorkspace.cs",
+    "src/KujialeJsonPostProcessor.App/MaterialTextWorkspace.cs",
+    "docs/11_v2.0.0_改名与顶部双导航.md"
   ],
   "snapshotNotice": "Private baseline hashes are snapshots validated on 2026-12-18/earlier. A live file may be updated by the user after validation; a hash mismatch is not a code regression. Use -V15Sample/-V15Reference only against an exact archived snapshot, never overwrite the live file to make it pass."
 }
